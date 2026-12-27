@@ -313,47 +313,13 @@ body::after {
 .btn-primary { background:var(--tungsten); color:#fff; border-color:var(--tungsten); }
 .btn-primary:hover { background:#3aabf5; border-color:#3aabf5; color:#fff; }
 
-/* ---------- the demo frame ---------- */
-.gate { padding-block:var(--s-7) var(--s-8); }
-
-.gate-shell {
-  border:1px solid var(--edge); border-radius:5px; overflow:hidden;
-  background:var(--glass);
-  box-shadow:0 0 0 1px rgba(29,155,240,.10), 0 24px 70px -30px rgba(0,0,0,.95);
-}
-.gate-bar {
-  display:flex; align-items:center; gap:var(--gap-stack);
-  padding:var(--s-2) var(--s-3); border-bottom:1px solid var(--edge);
-  background:var(--lit); font-size:var(--t-caption); color:var(--dim);
-}
-.dot { width:9px; height:9px; border-radius:50%; background:var(--edge); flex:none; }
-.gate-bar .label { margin-left:var(--s-1); }
-.gate-frame { position:relative; height:min(72vh, 620px); background:var(--base); }
-.gate-frame iframe { width:100%; height:100%; border:0; display:block; }
-@media (max-width:639px){ .gate-frame{ height:480px } }
-
-/* Until the reader asks for it, the demo is a picture: scrolling past it
-   scrolls the page rather than the app inside it. One click hands over. */
-.gate-veil {
-  position:absolute; inset:0; display:grid; place-items:center;
-  background:linear-gradient(to bottom, transparent 40%, color-mix(in srgb, var(--base) 55%, transparent));
-  cursor:pointer; border:0; width:100%; font:inherit; color:inherit;
-  transition:background .18s;
-}
-.gate-veil:hover { background:color-mix(in srgb, var(--base) 30%, transparent); }
-.veil-narrow { display:none }
-@media (max-width:767px){
-  .veil-wide { display:none }
-  .veil-narrow { display:inline-block }
-  /* Shorter, since it is a preview to tap rather than a thing to work in. */
-  .gate-frame { height:360px; }
-}
-.gate-veil span {
-  background:var(--tungsten); color:#fff; font-size:var(--t-label); font-weight:500;
-  padding:var(--pad-block) var(--pad-inline); border-radius:var(--radius);
-  box-shadow:0 8px 24px -8px rgba(0,0,0,.8);
-}
-.gate-frame.live .gate-veil { display:none; }
+/* ---------- the product animation ---------- */
+.stage { margin-block:var(--s-7) var(--s-8); }
+/* Room held until the script draws, so nothing below it moves. The two shapes
+   are the scene's two designs; it changes over at a 720px column. */
+.stage:empty { height:508px; }
+@media (min-width:784px){ .stage:empty { height:auto; aspect-ratio:1180 / 560; } }
+.stage > * { margin-inline:auto; }
 
 /* ---------- sections ---------- */
 section { padding:var(--s-8) 0; border-top:1px solid var(--edge); }
@@ -416,6 +382,8 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
 .footer-social svg { width:18px; height:18px; display:block; }
 .footer-meta { font-family:var(--mono); font-variant-numeric:tabular-nums; }
 </style>
+<link rel="stylesheet" href="./stage/hero.css">
+<script type="module" src="./stage/hero.js"></script>
 </head>
 <body>
 
@@ -443,6 +411,7 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="./app/"><svg class="mark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75v7.5"/><path d="m5 6.5 3 3 3-3"/><path d="M2.25 10.5v2.25c0 .55.45 1 1 1h9.5c.55 0 1-.45 1-1V10.5"/></svg><span lang="en">Open your archive</span><span lang="tr">Arşivini aç</span></a>
+        <a class="btn" href="./app/?demo=1"><span lang="en">Try the demo</span><span lang="tr">Demoyu dene</span></a>
 
         <!-- Drop straight here: the file is parked in IndexedDB and the app
              picks it up on the other side of the navigation. -->
@@ -464,28 +433,10 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
     </div>
   </div>
 
-  <div class="wrap gate">
-    <div class="gate-shell">
-      <div class="gate-bar">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="label"><span lang="en">Demo archive, invented posts</span><span lang="tr">Demo arşivi, uydurma gönderiler</span></span>
-      </div>
-      <div class="gate-frame">
-        <!-- The real application, not a recording. Same origin, so the demo
-             archive loads exactly the way your own would. -->
-        <iframe
-          src="./app/?demo=1&embed=1#/timeline"
-          title="almanak, running a demo archive"
-          loading="lazy"
-          referrerpolicy="no-referrer"></iframe>
-        <button class="gate-veil" type="button" aria-label="Start the demo">
-          <span class="veil-wide" lang="en">Try the demo</span>
-          <span class="veil-wide" lang="tr">Demoyu dene</span>
-          <span class="veil-narrow" lang="en">Open the demo</span>
-          <span class="veil-narrow" lang="tr">Demoyu aç</span>
-        </button>
-      </div>
-    </div>
+  <!-- One gesture from the app, drawn by landing/stage. The real thing is a
+       click away in the hero, so this only has to show what it feels like. -->
+  <div class="wrap">
+    <div class="stage" id="stage" role="img" aria-label="almanak: dragging the timeline from August 2026 back to a first post in March 2019"></div>
   </div>
 
   <section id="start">
