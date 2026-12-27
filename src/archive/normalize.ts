@@ -29,6 +29,16 @@ export function parseClient(source: string): string {
   return source.replace(/<[^>]*>/g, '').trim() || 'unknown'
 }
 
+const ESCAPES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
+
+/**
+ * X stores tweet text with &, < and > HTML-escaped. One pass, so text that
+ * literally says "&lt;" (stored as "&amp;lt;") comes back as written.
+ */
+export function unescapeText(text: string): string {
+  return text.replace(/&(?:amp|lt|gt);/g, (m) => ESCAPES[m])
+}
+
 /**
  * Entity offsets are CODEPOINT offsets, not UTF-16 code units. Confirmed
  * against a real archive: where an astral character precedes the entity, they
@@ -37,38 +47,55 @@ export function parseClient(source: string): string {
  * JavaScript strings are UTF-16, so `text.slice(a, b)` returns the wrong span
  * for any tweet containing an emoji before a mention. This converts once, at
  * parse time, so nothing downstream has to remember.
+ *
+ * `pattern` marks the runs that shrink to one character in the text we keep,
+ * so offsets counted against the escaped original still land correctly.
  */
-function codepointToUtf16(text: string): (index: number) => number {
+function codepointToUtf16(text: string, pattern = /[^]/gu): (index: number) => number {
   const map: number[] = []
   let utf16 = 0
-  for (const ch of text) {
-    map.push(utf16)
-    utf16 += ch.length
+  for (const [run] of text.matchAll(pattern)) {
+    const kept = ESCAPES[run] ?? run
+    for (const _ of run) map.push(utf16)
+    utf16 += kept.length
   }
   map.push(utf16)
   return (i) => (i >= 0 && i < map.length ? map[i] : utf16)
 }
 
-function readEntities(raw: Raw, text: string): Entity[] {
-  const convert = codepointToUtf16(text)
+const ESCAPED_RUNS = /&(?:amp|lt|gt);|[^]/gu
+
+/**
+ * `stored` is the text as X wrote it, `text` the unescaped form we keep.
+ *
+ * Whether X counts offsets against the escaped or the unescaped form is not
+ * documented, and no surveyed tweet settles it. So neither is assumed: both
+ * readings are tried and the one that lands on the entity's own text wins.
+ */
+function readEntities(raw: Raw, stored: string, text: string): Entity[] {
+  const readings = stored === text
+    ? [codepointToUtf16(text)]
+    : [codepointToUtf16(stored, ESCAPED_RUNS), codepointToUtf16(text)]
   const out: Entity[] = []
-  const at = (indices: unknown): [number | null, number | null] => {
+  const at = (indices: unknown, expected: string): [number | null, number | null] => {
     if (!Array.isArray(indices) || indices.length < 2) return [null, null]
     const a = Number(indices[0]), b = Number(indices[1])
     if (!Number.isFinite(a) || !Number.isFinite(b)) return [null, null]
+    const want = expected.toLowerCase()
+    const convert = readings.find((r) => text.slice(r(a), r(b)).toLowerCase() === want) ?? readings[0]
     return [convert(a), convert(b)]
   }
 
   for (const m of raw.entities?.user_mentions ?? []) {
-    const [start, end] = at(m.indices)
+    const [start, end] = at(m.indices, `@${m.screen_name}`)
     out.push({ kind: 'mention', text: m.screen_name, target: m.screen_name, start, end })
   }
   for (const h of raw.entities?.hashtags ?? []) {
-    const [start, end] = at(h.indices)
+    const [start, end] = at(h.indices, `#${h.text}`)
     out.push({ kind: 'hashtag', text: h.text, target: h.text, start, end })
   }
   for (const u of raw.entities?.urls ?? []) {
-    const [start, end] = at(u.indices)
+    const [start, end] = at(u.indices, String(u.url ?? ''))
     out.push({ kind: 'url', text: u.display_url ?? u.expanded_url ?? u.url, target: u.expanded_url ?? u.url, start, end })
   }
   return out
@@ -195,7 +222,8 @@ export function normalizeTweets(records: Raw[], options: NormalizeOptions): Norm
     const stitched = noteTexts?.get(raw.id_str)
     if (stitched) unverified.add('note-tweet stitching')
 
-    const text: string = stitched ?? raw.full_text ?? raw.text ?? ''
+    const stored: string = stitched ?? raw.full_text ?? raw.text ?? ''
+    const text = unescapeText(stored)
     const rtOf = retweetHandle(text)
     const quote = quotedStatus(raw)
     const replyToId: string | null = raw.in_reply_to_status_id_str ?? null
@@ -223,7 +251,7 @@ export function normalizeTweets(records: Raw[], options: NormalizeOptions): Norm
       client: parseClient(raw.source ?? ''),
       likes: Number(raw.favorite_count) || 0,
       retweets: Number(raw.retweet_count) || 0,
-      entities: readEntities(raw, text),
+      entities: readEntities(raw, stored, text),
       media,
       replyTo: raw.in_reply_to_screen_name ?? null,
       replyToId,

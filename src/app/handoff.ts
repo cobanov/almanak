@@ -11,7 +11,7 @@
  * out of the landing page's plain-HTML hands.
  */
 
-const DB = 'almanak-handoff'
+export const DB = 'almanak-handoff'
 const STORE = 'pending'
 const KEY = 'archive'
 

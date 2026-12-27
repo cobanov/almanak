@@ -9,12 +9,18 @@ import { useState, useCallback, useEffect } from 'react'
 import { useApp } from '../app/state.tsx'
 import { useNavigate } from '../app/router.ts'
 import { Button } from '../ui/primitives.tsx'
-import { listArchives, regrant, forgetArchive, type StoredArchive } from '../app/persist.ts'
+import { readDrop } from '../app/drop.ts'
+import { listArchives, regrant, forgetArchive, type StoredArchive, type WipeReport } from '../app/persist.ts'
 
 const supportsDirectoryPicker = 'showDirectoryPicker' in window
 
+const WIPE_LABELS: Record<keyof WipeReport, string> = {
+  indexedDb: 'Remembered folders', opfs: 'Private files', caches: 'Offline copy',
+  localStorage: 'Settings', serviceWorkers: 'Service worker',
+}
+
 export function Import() {
-  const { openDirectory, openZip, openDemo, progress, error, clearError, archive } = useApp()
+  const { openDirectory, openZip, openDemo, progress, error, clearError, archive, wiped } = useApp()
   const navigate = useNavigate()
   const [dragging, setDragging] = useState(false)
   const [recent, setRecent] = useState<StoredArchive[]>([])
@@ -27,16 +33,10 @@ export function Import() {
     setDragging(false)
     clearError()
 
-    // A dropped folder arrives as a directory entry, a dropped export as a ZIP.
-    for (const item of Array.from(e.dataTransfer.items)) {
-      const handle = await (item as any).getAsFileSystemHandle?.()
-      if (handle?.kind === 'directory') return openDirectory(handle, handle.name)
-    }
-    const file = e.dataTransfer.files[0]
-    if (file?.name.endsWith('.zip')) return openZip(file)
-    if (file) {
-      return openZip(file).catch(() => {})
-    }
+    // A dropped folder arrives as a directory handle, a dropped export as a ZIP.
+    const dropped = await readDrop(e.dataTransfer)
+    if (dropped?.kind === 'directory') return openDirectory(dropped.handle, dropped.handle.name)
+    if (dropped) return openZip(dropped.file)
   }, [openDirectory, openZip, clearError])
 
   const pickFolder = useCallback(async () => {
@@ -127,6 +127,28 @@ export function Import() {
           <div className="mt-8 border border-[var(--danger)] rounded-sm p-4">
             <p className="text-sm mb-1">{error.message}</p>
             <p className="text-sm text-[var(--text-dim)]">{error.nextStep}</p>
+          </div>
+        )}
+
+        {/* What was actually cleared, step by step, rather than a claim of
+            success: a privacy control that lies is worse than none. */}
+        {wiped && (
+          <div className="mt-8 border border-[var(--edge)] rounded-sm p-4" role="status">
+            <p className="text-sm mb-2">
+              {Object.values(wiped).every(Boolean)
+                ? 'Everything this app stored on this device is gone.'
+                : 'Some of what this app stored could not be cleared. Close its other tabs and try again.'}
+            </p>
+            <dl className="text-xs space-y-1">
+              {(Object.keys(WIPE_LABELS) as (keyof WipeReport)[]).map((key) => (
+                <div key={key} className="flex gap-2">
+                  <dt className="text-[var(--text-dim)] w-36">{WIPE_LABELS[key]}</dt>
+                  <dd className={wiped[key] ? 'text-[var(--accent)]' : 'text-[var(--danger)]'}>
+                    {wiped[key] ? 'cleared' : 'could not clear'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
 

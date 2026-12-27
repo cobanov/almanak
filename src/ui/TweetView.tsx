@@ -13,6 +13,7 @@
 import { useState, useEffect, memo } from 'react'
 import type { Tweet } from '../archive/types.ts'
 import { useMedia } from '../app/state.tsx'
+import { matchRanges, type Range } from '../store/highlight.ts'
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   day: 'numeric', month: 'short', year: 'numeric',
@@ -39,8 +40,29 @@ function safeHref(url: string): string | null {
   }
 }
 
-/** Linkify mentions, hashtags and URLs using the converted entity offsets. */
-function renderText(tweet: Tweet) {
+/** `text.slice(from, to)` with the parts inside `ranges` wrapped in <mark>. */
+function marked(text: string, from: number, to: number, ranges: Range[]): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  let cursor = from
+  for (const [start, end] of ranges) {
+    const a = Math.max(start, cursor), b = Math.min(end, to)
+    if (a >= b) continue
+    if (a > cursor) out.push(text.slice(cursor, a))
+    out.push(
+      <mark key={`m${a}`} className="bg-[var(--accent)]/25 text-inherit rounded-[2px]">{text.slice(a, b)}</mark>,
+    )
+    cursor = b
+  }
+  if (cursor < to) out.push(text.slice(cursor, to))
+  return out
+}
+
+/**
+ * Linkify mentions, hashtags and URLs using the converted entity offsets, and
+ * mark search matches in the same pass so a result list keeps its links.
+ */
+function renderText(tweet: Tweet, query = '') {
+  const ranges = query ? matchRanges(tweet.text, query) : []
   const spans = tweet.entities
     .filter((e) => e.start !== null && e.end !== null && e.kind !== 'media')
     .sort((a, b) => a.start! - b.start!)
@@ -49,14 +71,14 @@ function renderText(tweet: Tweet) {
   let cursor = 0
   spans.forEach((e, i) => {
     if (e.start! < cursor) return // overlapping entity, skip
-    if (e.start! > cursor) out.push(tweet.text.slice(cursor, e.start!))
-    const label = tweet.text.slice(e.start!, e.end!)
+    if (e.start! > cursor) out.push(...marked(tweet.text, cursor, e.start!, ranges))
     const raw =
       e.kind === 'mention' ? `https://x.com/${encodeURIComponent(e.target)}`
       : e.kind === 'hashtag' ? `https://x.com/hashtag/${encodeURIComponent(e.target)}`
       : e.target
     const href = safeHref(raw)
-    const text = e.kind === 'url' ? e.text : label
+    // A URL shows its display form, which the match offsets do not describe.
+    const text = e.kind === 'url' ? e.text : marked(tweet.text, e.start!, e.end!, ranges)
 
     out.push(
       href
@@ -67,7 +89,7 @@ function renderText(tweet: Tweet) {
     )
     cursor = e.end!
   })
-  if (cursor < tweet.text.length) out.push(tweet.text.slice(cursor))
+  if (cursor < tweet.text.length) out.push(...marked(tweet.text, cursor, tweet.text.length, ranges))
   return out
 }
 
@@ -140,7 +162,7 @@ export const TweetView = memo(function TweetView({
       )}
 
       <p className={`whitespace-pre-wrap break-words leading-relaxed ${compact ? 'text-sm' : ''}`}>
-        {highlight ? highlightText(tweet, highlight) : renderText(tweet)}
+        {renderText(tweet, highlight)}
       </p>
 
       {tweet.truncated && (
@@ -189,19 +211,3 @@ export const TweetView = memo(function TweetView({
     </article>
   )
 })
-
-/** Wrap matches in <mark>, matching on folded text so Turkish behaves. */
-function highlightText(tweet: Tweet, query: string) {
-  const terms = query.toLowerCase().split(/\s+/).filter((t) => t.length > 1 && !t.startsWith('-') && !t.includes(':'))
-  if (terms.length === 0) return renderText(tweet)
-
-  const pattern = new RegExp(`(${terms.map(escapeRe).join('|')})`, 'gi')
-  const parts = tweet.text.split(pattern)
-  return parts.map((part, i) =>
-    pattern.test(part)
-      ? <mark key={i} className="bg-[var(--accent)]/25 text-inherit rounded-[2px]">{part}</mark>
-      : part,
-  )
-}
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

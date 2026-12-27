@@ -9,6 +9,8 @@
  * "Delete everything" must actually delete everything. See wipeEverything().
  */
 
+import { DB as HANDOFF_DB } from './handoff.ts'
+
 const DB_NAME = 'almanak'
 const STORE = 'archives'
 const DB_VERSION = 1
@@ -96,11 +98,15 @@ export async function wipeEverything(): Promise<WipeReport> {
   }
 
   try {
-    await new Promise<void>((resolve) => {
-      const req = indexedDB.deleteDatabase(DB_NAME)
-      req.onsuccess = req.onerror = req.onblocked = () => resolve()
-    })
-    report.indexedDb = true
+    const deleted = await Promise.all([DB_NAME, HANDOFF_DB].map((name) =>
+      new Promise<boolean>((resolve) => {
+        const req = indexedDB.deleteDatabase(name)
+        req.onsuccess = () => resolve(true)
+        // Blocked means another tab still holds it open, so it is not gone.
+        req.onerror = req.onblocked = () => resolve(false)
+      }),
+    ))
+    report.indexedDb = deleted.every(Boolean)
   } catch { /* reported as false */ }
 
   try {

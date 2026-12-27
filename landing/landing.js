@@ -143,6 +143,8 @@
       e.preventDefault()
       drop.classList.remove('over')
 
+      // Taken now: once this handler returns, the browser empties dataTransfer.
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
       var items = e.dataTransfer && e.dataTransfer.items
       // A dropped folder arrives as a handle; a dropped export as a ZIP file.
       if (items && items.length && items[0].getAsFileSystemHandle) {
@@ -151,15 +153,14 @@
             start({ kind: 'directory', handle: handle, label: handle.name }, handle.name)
             return
           }
-          takeFile(e)
-        }).catch(function () { takeFile(e) })
+          takeFile(file)
+        }).catch(function () { takeFile(file) })
         return
       }
-      takeFile(e)
+      takeFile(file)
     })
 
-    function takeFile(e) {
-      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
+    function takeFile(file) {
       if (!file) {
         say(
           'That did not carry a file', 'Bunun içinde dosya yoktu',

@@ -34,7 +34,7 @@ function store(tweets: Tweet[]): MemoryStore {
     meta: {
       id: 'test', handle: 'tester', displayName: 'Tester', accountId: '1',
       generatedAt: '2026-01-01T00:00:00.000Z',
-      tweetCount: tweets.length, mediaCount: 0,
+      tweetCount: tweets.length, missingTweets: 0, mediaCount: 0,
       firstAt: Math.min(...times), lastAt: Math.max(...times),
       absentFiles: [], hadDirectMessages: false, unverifiedPaths: [],
     },

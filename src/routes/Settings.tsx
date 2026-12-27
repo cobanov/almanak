@@ -1,22 +1,20 @@
 /**
  * Settings: exports, theme, and the delete control.
  *
- * "Delete everything" reports what it actually cleared rather than claiming
- * success, because a privacy control that lies is worse than none.
+ * "Delete everything" closes the archive, so its report is shown on the import
+ * screen it lands on. See Import.tsx.
  */
 
 import { useState } from 'react'
 import { useStore, useApp } from '../app/state.tsx'
 import { Panel, Button, Num, Caveat } from '../ui/primitives.tsx'
-import { wipeEverything, type WipeReport } from '../app/persist.ts'
 import { exportJson, exportCsv, exportMarkdown, archivePoster } from '../export/exporters.ts'
 
 type Theme = 'system' | 'dark' | 'light'
 
 export function Settings() {
   const store = useStore()
-  const { close } = useApp()
-  const [report, setReport] = useState<WipeReport | null>(null)
+  const { wipe } = useApp()
   const [confirming, setConfirming] = useState(false)
   const [theme, setTheme] = useState<Theme>(
     () => (localStorage.getItem('theme') as Theme) ?? 'system',
@@ -27,13 +25,6 @@ export function Settings() {
     localStorage.setItem('theme', next)
     if (next === 'system') document.documentElement.removeAttribute('data-theme')
     else document.documentElement.setAttribute('data-theme', next)
-  }
-
-  const wipe = async () => {
-    const result = await wipeEverything()
-    setReport(result)
-    setConfirming(false)
-    close()
   }
 
   const meta = store.meta
@@ -51,6 +42,13 @@ export function Settings() {
             <dt className="text-[var(--text-dim)]">Direct messages</dt>
             <dd>{meta.hadDirectMessages ? 'found, skipped' : 'none'}</dd>
           </dl>
+          {meta.missingTweets > 0 && (
+            <Caveat>
+              X's manifest lists <Num value={meta.missingTweets} /> more tweets than this archive
+              holds. If X split your export into several ZIPs, unzip them all into one folder and
+              open that.
+            </Caveat>
+          )}
           {meta.absentFiles.length > 0 && (
             <Caveat>
               X did not include {meta.absentFiles.join(', ')} in this export. Panels that would
@@ -102,18 +100,6 @@ export function Settings() {
               <Button variant="danger" onClick={() => void wipe()}>Yes, delete it all</Button>
               <Button onClick={() => setConfirming(false)}>Cancel</Button>
             </div>
-          )}
-          {report && (
-            <dl className="mt-4 text-xs space-y-1">
-              {Object.entries(report).map(([key, ok]) => (
-                <div key={key} className="flex gap-2">
-                  <dt className="text-[var(--text-dim)] w-36">{key}</dt>
-                  <dd className={ok ? 'text-[var(--accent)]' : 'text-[var(--danger)]'}>
-                    {ok ? 'cleared' : 'could not clear'}
-                  </dd>
-                </div>
-              ))}
-            </dl>
           )}
         </Panel>
       </div>

@@ -9,6 +9,7 @@
  * Every path goes through the DM guard. See dm-guard.ts.
  */
 
+import { ArchiveError } from './errors.ts'
 import { assertReadableDataFile, assertReadableMediaPath, isDirectMessagePath } from './dm-guard.ts'
 
 /**
@@ -51,7 +52,10 @@ export class DirectorySource implements ArchiveSource {
 
   async list(): Promise<string[]> {
     const out: string[] = []
-    const data = await this.#data()
+    // No data/ folder means the wrong folder was picked. Report nothing found,
+    // so the parser's own message about which folder to pick is what is read.
+    const data = await this.#data().catch(() => null)
+    if (!data) return out
     for await (const [name, handle] of (data as any).entries()) {
       if (handle.kind === 'file' && name.endsWith('.js')) out.push(name)
     }
@@ -101,7 +105,13 @@ export class ZipSource implements ArchiveSource {
     const { ZipReader, BlobReader } = await import('@zip.js/zip.js')
     const source = new ZipSource(file.name)
     const reader = new ZipReader(new BlobReader(file))
-    for (const entry of await reader.getEntries()) {
+    const entries = await reader.getEntries().catch(() => {
+      throw new ArchiveError(
+        `"${file.name}" is not a ZIP that can be read.`,
+        'If the download was interrupted, download the export from X again and drop the new ZIP.',
+      )
+    })
+    for (const entry of entries) {
       if (entry.directory) continue
       // Normalize away a leading folder, which X's ZIPs sometimes include.
       const path = entry.filename.replace(/^[^/]*\/(?=data\/)/, '')
