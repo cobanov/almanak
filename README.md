@@ -14,12 +14,18 @@
   <img alt="uploads" src="https://img.shields.io/badge/uploads-none-1d9bf0?labelColor=16181c">
 </p>
 
+![The timeline, open on one month of the demo archive](docs/screenshot.png)
+
 ---
 
 X hands over your posting history as a folder of JavaScript files nobody can
 read. almanak turns it into a timeline you drag through, a gallery of every
 photo, threads rebuilt into something readable, and analysis that states its
 own denominators.
+
+It opens on today's date in every past year if you ask it to, and saves any
+search or thread as CSV, JSON, Markdown, or a single web page with the photos
+inside.
 
 Drop your export in and it opens. There is no backend, so there is nowhere for
 your archive to go.
@@ -74,8 +80,9 @@ Search folds the dotted and dotless i together and peels stacked suffixes, so
 
 ## Known limits
 
-Note-tweet stitching and pre-2020 archives ship untested, because no archive
-we have seen exercises them. Likes and retweets are as of the export date.
+Note-tweet stitching, pre-2020 archives and exports split into several tweet
+files ship untested on real data, because no archive we have seen exercises
+them. Likes and retweets are as of the export date.
 Retweet text is stored cut off by X. A reply's parent is not in the archive at
 all, so the app draws the missing half as a labelled gap.
 

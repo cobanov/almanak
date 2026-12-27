@@ -4,7 +4,9 @@
  */
 
 import type { Tweet, ArchiveMeta } from '../archive/types.ts'
-import { statusUrl } from '../ui/TweetView.tsx'
+import type { MediaLoader } from '../media/loader.ts'
+import { statusUrl } from '../archive/segments.ts'
+import { renderPage } from './page.ts'
 
 function save(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -18,7 +20,7 @@ function save(blob: Blob, filename: string) {
 
 const stamp = () => new Date().toISOString().slice(0, 10)
 
-export function exportJson(tweets: Tweet[], handle: string) {
+export function exportJson(tweets: Tweet[], handle: string, name = handle) {
   const payload = tweets.map((t) => ({
     id: t.id, at: new Date(t.at).toISOString(), text: t.text, kind: t.kind,
     lang: t.lang, client: t.client, likes: t.likes, retweets: t.retweets,
@@ -26,7 +28,7 @@ export function exportJson(tweets: Tweet[], handle: string) {
     url: statusUrl(handle, t.id),
   }))
   save(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
-       `${handle}-${stamp()}.json`)
+       `${name}-${stamp()}.json`)
 }
 
 const csvCell = (value: unknown) => {
@@ -34,7 +36,7 @@ const csvCell = (value: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export function exportCsv(tweets: Tweet[], handle: string) {
+export function exportCsv(tweets: Tweet[], handle: string, name = handle) {
   const header = ['id', 'date', 'kind', 'text', 'lang', 'client', 'likes', 'retweets', 'media', 'url']
   const rows = tweets.map((t) => [
     t.id, new Date(t.at).toISOString(), t.kind, t.text, t.lang, t.client,
@@ -42,10 +44,10 @@ export function exportCsv(tweets: Tweet[], handle: string) {
   ].map(csvCell).join(','))
   // BOM so Excel reads the Turkish characters correctly.
   save(new Blob(['﻿' + [header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' }),
-       `${handle}-${stamp()}.csv`)
+       `${name}-${stamp()}.csv`)
 }
 
-export function exportMarkdown(tweets: Tweet[], handle: string) {
+export function exportMarkdown(tweets: Tweet[], handle: string, name = handle) {
   const lines = [`# @${handle}`, '', `${tweets.length.toLocaleString()} tweets. Exported ${stamp()}.`, '']
   let lastYear = ''
   for (const t of [...tweets].sort((a, b) => a.at - b.at)) {
@@ -55,7 +57,43 @@ export function exportMarkdown(tweets: Tweet[], handle: string) {
     lines.push(`**${date.toISOString().slice(0, 10)}** · [${t.kind}](${statusUrl(handle, t.id)})`, '')
     lines.push(t.text.split('\n').map((l) => `> ${l}`).join('\n'), '')
   }
-  save(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${handle}-${stamp()}.md`)
+  save(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${name}-${stamp()}.md`)
+}
+
+const PHOTO_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+}
+
+/** Photos stop being embedded past this, or a long list becomes a file no browser opens. */
+const PAGE_PHOTO_BYTES = 40 * 1024 * 1024
+
+function dataUri(blob: Blob, type: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    // Blobs read from a ZIP carry no type, and an untyped data URI is not an image.
+    reader.readAsDataURL(new Blob([blob], { type }))
+  })
+}
+
+/** One self-contained HTML file. Videos are never embedded, only linked to. */
+export async function exportPage(
+  tweets: Tweet[], options: { handle: string; title: string; name: string }, media: MediaLoader,
+) {
+  const photos = new Map<string, string>()
+  let bytes = 0
+  for (const item of tweets.flatMap((t) => t.media)) {
+    if (item.kind !== 'photo' || !item.present || photos.has(item.file)) continue
+    const type = PHOTO_TYPES[item.file.split('.').pop()?.toLowerCase() ?? '']
+    const blob = type ? await media.read(item.file) : null
+    if (!blob || bytes + blob.size > PAGE_PHOTO_BYTES) continue
+    bytes += blob.size
+    photos.set(item.file, await dataUri(blob, type))
+  }
+  save(new Blob([renderPage(tweets, { ...options, photos })], { type: 'text/html' }),
+       `${options.name}-${stamp()}.html`)
 }
 
 /**

@@ -14,7 +14,7 @@ import type { Tweet, Thread } from '../archive/types.ts'
 import type { Granularity } from '../store/TweetStore.ts'
 import type { MemoryStore } from '../store/MemoryStore.ts'
 
-import { statusUrl } from '../ui/TweetView.tsx'
+import { statusUrl } from '../archive/segments.ts'
 
 const GRANULARITIES: Granularity[] = ['year', 'month', 'week', 'day']
 

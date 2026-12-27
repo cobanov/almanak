@@ -16,7 +16,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useStore, useMedia } from '../app/state.tsx'
 import { useParam, useEscape } from '../app/router.ts'
 import { Button, Empty, Num } from '../ui/primitives.tsx'
-import { statusUrl } from '../ui/TweetView.tsx'
+import { statusUrl } from '../archive/segments.ts'
 import { justify, ratioOf, type Row } from '../media/justify.ts'
 import type { Tweet, MediaItem } from '../archive/types.ts'
 

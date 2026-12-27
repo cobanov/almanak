@@ -9,9 +9,9 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
-export type Route = 'import' | 'timeline' | 'tweets' | 'threads' | 'gallery' | 'analysis' | 'settings'
+export type Route = 'import' | 'timeline' | 'today' | 'tweets' | 'threads' | 'gallery' | 'analysis' | 'settings'
 
-export const ROUTES: Route[] = ['timeline', 'tweets', 'threads', 'gallery', 'analysis', 'settings']
+export const ROUTES: Route[] = ['timeline', 'today', 'tweets', 'threads', 'gallery', 'analysis', 'settings']
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((l) => l())
