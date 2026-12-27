@@ -9,6 +9,7 @@
  */
 
 import type { Tweet, Thread } from './types.ts'
+import { plainText } from './segments.ts'
 
 export function buildThreads(tweets: Tweet[]): Thread[] {
   const byId = new Map<string, Tweet>()
@@ -75,7 +76,7 @@ export function buildThreads(tweets: Tweet[]): Thread[] {
       tweetIds: chain.map((t) => t.id),
       at: root.at,
       length: chain.length,
-      preview: root.text.slice(0, 200),
+      preview: plainText(root),
       words,
       minutes: Math.max(1, Math.ceil(words / 200)),
       likes, retweets, media,

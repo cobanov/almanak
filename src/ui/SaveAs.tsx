@@ -26,7 +26,7 @@ export function SaveAs({ tweets, title }: { tweets: Tweet[]; title: string }) {
       value="" disabled={busy || tweets.length === 0}
       onChange={(e) => void save(e.target.value)}
       aria-label="Save these tweets as a file"
-      className="bg-transparent border border-[var(--edge)] rounded-sm px-1.5 py-1 text-[var(--text-dim)] disabled:opacity-40"
+      className="bg-transparent border border-[var(--edge)] rounded-sm px-1.5 py-1 w-20 text-[var(--text-dim)] disabled:opacity-40"
     >
       <option value="" disabled>{busy ? 'saving' : 'save as'}</option>
       <option value="page">Web page (HTML)</option>

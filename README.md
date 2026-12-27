@@ -76,7 +76,8 @@ revision and only the newest carries real engagement; video filenames use a URL
 hash where photos use a media id.
 
 Search folds the dotted and dotless i together and peels stacked suffixes, so
-`model` finds `modelleri` and `isik` finds `IŞIK`.
+`model` finds `modelleri` and `isik` finds `IŞIK`. Terms match from the start of a
+word; put one in quotes to find it anywhere.
 
 ## Known limits
 

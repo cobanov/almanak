@@ -7,13 +7,14 @@
  * produces one document rather than N quotes.
  */
 
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useMemo, useCallback, useEffect, useRef } from 'react'
 import { useStore } from '../app/state.tsx'
 import { useParam } from '../app/router.ts'
 import { TweetView } from '../ui/TweetView.tsx'
 import { SaveAs } from '../ui/SaveAs.tsx'
-import { statusUrl } from '../archive/segments.ts'
-import { Empty, Num } from '../ui/primitives.tsx'
+import { plainText, statusUrl } from '../archive/segments.ts'
+import { formatDay, isoDay } from '../store/calendar.ts'
+import { CopyButton, Empty, Num } from '../ui/primitives.tsx'
 import type { Thread } from '../archive/types.ts'
 
 type Sort = 'longest' | 'newest' | 'liked'
@@ -31,7 +32,9 @@ export function Threads() {
   const [open, setOpen] = useParam('thread')
   const [sortParam, setSort] = useParam('sort', 'longest')
   const [minParam, setMin] = useParam('min', '2')
-  const [copied, setCopied] = useState(false)
+  /** Where the list was, so closing a thread returns to it. */
+  const listTop = useRef(0)
+  const restoreList = useCallback((el: HTMLDivElement | null) => { el?.scrollTo({ top: listTop.current }) }, [])
 
   const sort = (SORTS.some((s) => s.key === sortParam) ? sortParam : 'longest') as Sort
   const minLength = Number(minParam) || 2
@@ -55,21 +58,17 @@ export function Threads() {
   )
   const tweets = useMemo(() => (open ? store.thread(open) : []), [store, open])
 
-  const copyThread = useCallback(() => {
-    if (!thread) return
-    const date = new Date(thread.at).toISOString().slice(0, 10)
+  const threadMarkdown = () => {
+    if (!thread) return ''
     const body = tweets
-      .map((t, i) => `**${i + 1}/${tweets.length}**\n\n${t.text}`)
+      .map((t, i) => `**${i + 1}/${tweets.length}**\n\n${plainText(t, 'href')}`)
       .join('\n\n---\n\n')
-    const doc =
-      `# Thread — ${date}\n\n` +
-      `${tweets.length} tweets · ${thread.words.toLocaleString()} words · ` +
+    return (
+      `# Thread — ${isoDay(thread.at)}\n\n` +
+      `${tweets.length} tweets · ${thread.words.toLocaleString('en')} words · ` +
       `[@${store.meta.handle}](${statusUrl(store.meta.handle, thread.id)})\n\n${body}\n`
-    void navigator.clipboard.writeText(doc).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    })
-  }, [thread, tweets, store.meta.handle])
+    )
+  }
 
   const goRelative = useCallback((step: -1 | 1) => {
     const next = threads[current + step]
@@ -91,7 +90,9 @@ export function Threads() {
 
   if (thread && tweets.length > 0) {
     return (
-      <div className="h-full overflow-auto">
+      // Keyed, so each thread opens at its first tweet and not wherever the
+      // last thing in this pane was scrolled to.
+      <div key={thread.id} className="h-full overflow-auto">
         <div className="max-w-2xl mx-auto">
           <header className="sticky top-0 z-10 bg-[var(--bg)] border-b border-[var(--edge)] px-4 py-3">
             <div className="flex items-center gap-3 mb-2">
@@ -100,23 +101,20 @@ export function Threads() {
                 ← all threads
               </button>
               <div className="ml-auto flex items-center gap-2 text-xs">
-                <button onClick={copyThread}
-                        className="text-[var(--text-dim)] hover:text-[var(--accent)]">
-                  {copied ? 'copied' : 'copy as markdown'}
-                </button>
-                <SaveAs tweets={tweets} title={thread.preview.split('\n')[0]} />
+                <CopyButton text={threadMarkdown} title="Copy the thread as Markdown"
+                            className="text-[var(--text-dim)] mr-1" />
+                <SaveAs tweets={tweets} title={thread.preview.split('\n')[0].slice(0, 120)} />
                 <a href={statusUrl(store.meta.handle, thread.id)}
                    target="_blank" rel="noreferrer noopener"
                    className="text-[var(--text-dim)] hover:text-[var(--accent)]">
-                  open on x.com ↗
+                  <span className="hidden sm:inline">open on </span>x.com ↗
                 </a>
               </div>
             </div>
-            <p className="text-sm line-clamp-2 leading-relaxed">{thread.preview}</p>
-            <p className="text-xs text-[var(--text-dim)] mt-1.5 tnum">
-              {thread.length} tweets · {thread.words.toLocaleString()} words ·
-              ~{thread.minutes} min · ♥ {thread.likes.toLocaleString()} ·{' '}
-              {new Date(thread.at).toLocaleDateString()}
+            <p className="text-xs text-[var(--text-dim)] tnum">
+              {thread.length} tweets · {thread.words.toLocaleString('en')} words ·
+              ~{thread.minutes} min · ♥ {thread.likes.toLocaleString('en')} ·{' '}
+              {formatDay(thread.at)}
             </p>
           </header>
 
@@ -131,10 +129,10 @@ export function Threads() {
                   className="absolute -left-[22px] top-5 w-2 h-2 rounded-full bg-[var(--surface)]
                              border border-[var(--text-dim)]"
                 />
-                <span data-numeric className="absolute -left-8 top-[38px] text-[9px] text-[var(--text-dim)]">
+                <span data-numeric className="absolute -left-[25px] top-7 w-3.5 text-center bg-[var(--bg)] text-[10px] text-[var(--text-dim)]">
                   {i + 1}
                 </span>
-                <TweetView tweet={t} handle={store.meta.handle} />
+                <TweetView tweet={t} handle={store.meta.handle} inThread />
               </div>
             ))}
           </div>
@@ -160,14 +158,19 @@ export function Threads() {
   }
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="max-w-3xl mx-auto p-4">
+    <div
+      key="list"
+      ref={restoreList}
+      onScroll={(e) => { listTop.current = e.currentTarget.scrollTop }}
+      className="h-full overflow-auto"
+    >
+      <div className="max-w-2xl mx-auto p-4">
         <div className="flex items-center gap-3 mb-4 text-xs flex-wrap">
           <div className="flex rounded-sm border border-[var(--edge)] overflow-hidden">
             {SORTS.map((s) => (
               <button
                 key={s.key}
-                onClick={() => setSort(s.key)}
+                onClick={() => { listTop.current = 0; setSort(s.key) }}
                 aria-pressed={sort === s.key}
                 className={`px-2.5 py-1 transition-colors ${
                   sort === s.key ? 'bg-[var(--accent)] text-[var(--bg)]'
@@ -181,7 +184,7 @@ export function Threads() {
             {MIN_LENGTHS.map((n) => (
               <button
                 key={n}
-                onClick={() => setMin(String(n))}
+                onClick={() => { listTop.current = 0; setMin(String(n)) }}
                 aria-pressed={minLength === n}
                 className={`px-2.5 py-1 tnum transition-colors ${
                   minLength === n ? 'bg-[var(--accent)] text-[var(--bg)]'
@@ -228,7 +231,7 @@ function ThreadCard({ thread, onOpen }: { thread: Thread; onOpen(): void }) {
         className="w-full text-left p-3 bg-[var(--surface)] border border-[var(--edge)] rounded-sm
                    hover:border-[var(--accent)] transition-colors group"
       >
-        <p className="text-sm leading-snug line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
+        <p className="text-sm leading-relaxed line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
           {title}
         </p>
         {body && (
@@ -236,11 +239,11 @@ function ThreadCard({ thread, onOpen }: { thread: Thread; onOpen(): void }) {
         )}
         <div className="flex items-center gap-2.5 mt-2 text-[10px] text-[var(--text-dim)] tnum flex-wrap">
           <span className="text-[var(--accent)]">{thread.length} tweets</span>
-          <span>{thread.words.toLocaleString()} words</span>
+          <span>{thread.words.toLocaleString('en')} words</span>
           <span>~{thread.minutes} min</span>
-          {thread.likes > 0 && <span>♥ {thread.likes.toLocaleString()}</span>}
+          {thread.likes > 0 && <span>♥ {thread.likes.toLocaleString('en')}</span>}
           {thread.media > 0 && <span>◧ {thread.media}</span>}
-          <time className="ml-auto">{new Date(thread.at).toISOString().slice(0, 10)}</time>
+          <time className="ml-auto">{formatDay(thread.at)}</time>
         </div>
       </button>
     </li>

@@ -14,6 +14,7 @@
 import type { Tweet, Thread, ArchiveMeta, ParsedArchive } from '../archive/types.ts'
 import type { TweetStore, Filters, Bucket, Granularity } from './TweetStore.ts'
 import { fold, tokenize } from '../archive/turkish.ts'
+import { bucketStart, yearOf } from './calendar.ts'
 
 /** One parsed search query. Operators are stripped out of the free text. */
 interface ParsedQuery {
@@ -64,22 +65,6 @@ export function parseQuery(input: string): ParsedQuery {
   if (QUERY_CACHE.size > 200) QUERY_CACHE.clear()
   QUERY_CACHE.set(input, parsed)
   return parsed
-}
-
-const YEAR = 'year', MONTH = 'month', WEEK = 'week', DAY = 'day'
-
-/** Start of the bucket containing `ms`, in UTC. */
-export function bucketStart(ms: number, g: Granularity): number {
-  const d = new Date(ms)
-  switch (g) {
-    case YEAR: return Date.UTC(d.getUTCFullYear(), 0, 1)
-    case MONTH: return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)
-    case WEEK: {
-      const day = (d.getUTCDay() + 6) % 7 // Monday-based
-      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)
-    }
-    case DAY: return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
-  }
 }
 
 export class MemoryStore implements TweetStore {
@@ -167,13 +152,16 @@ export class MemoryStore implements TweetStore {
       if (!t.entities.some((e) => e.kind === 'url' && e.target.toLowerCase().includes(want))) return false
     }
 
-    if (q.year !== null && new Date(t.at).getUTCFullYear() !== q.year) return false
+    if (q.year !== null && yearOf(t.at) !== q.year) return false
     if (q.requireMedia === true && t.media.length === 0) return false
 
     if (q.terms.length || q.exclude.length) {
-      const hay = t.normalized
-      for (const term of q.terms) if (!hay.includes(term)) return false
-      for (const term of q.exclude) if (hay.includes(term)) return false
+      // From the start of a word: anywhere inside one, "ai" is in "mail" and
+      // "ml" in "html", and short searches are mostly accidents. The
+      // stem at the end stays open, which is what lets "model" find "modeller".
+      const hay = ` ${t.normalized}`
+      for (const term of q.terms) if (!hay.includes(` ${term}`)) return false
+      for (const term of q.exclude) if (hay.includes(` ${term}`)) return false
     }
     if (q.phrases.length) {
       const hay = this.#folded[i]

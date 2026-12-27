@@ -102,13 +102,28 @@ describe('escaped text', () => {
     expect(tweets[0].normalized).not.toContain('amp')
   })
 
-  it('lands on the entity whether offsets count the escaped or the written text', () => {
-    const stored = '🎉 a &amp; b https://t.co/abc'
-    const escaped = run([linked(stored, ['12', '28'])]).tweets[0]
-    const written = run([linked(stored, ['8', '24'])]).tweets[0]
-    for (const t of [escaped, written]) {
-      expect(t.text.slice(t.entities[0].start!, t.entities[0].end!)).toBe('https://t.co/abc')
-    }
+  it('counts entity offsets against the text as X stores it', () => {
+    const { tweets: [t] } = run([linked('🎉 a &amp; b https://t.co/abc', ['12', '28'])])
+    expect(t.text.slice(t.entities[0].start!, t.entities[0].end!)).toBe('https://t.co/abc')
+  })
+
+  it('indexes a link by where it goes, not by its t.co code', () => {
+    const { tweets: [t] } = run([linked('see https://t.co/abc', ['4', '20'])])
+    expect(t.normalized).toContain('examp')
+    expect(t.normalized).not.toContain('abc')
+  })
+})
+
+describe('long posts', () => {
+  const cut = (text: string) => run([record({ full_text: text })]).tweets[0].truncated
+
+  it('are marked when X stored only the opening', () => {
+    expect(cut('a'.repeat(276) + '…')).toBe(true)
+  })
+
+  it('are not guessed from an ellipsis the author typed', () => {
+    expect(cut('to be continued…')).toBe(false)
+    expect(cut('a'.repeat(280))).toBe(false)
   })
 })
 

@@ -7,7 +7,7 @@
 
 import { useMemo } from 'react'
 import { useStore } from '../app/state.tsx'
-import { useParam, useNavigate } from '../app/router.ts'
+import { useParam } from '../app/router.ts'
 import { onThisDay, nearestDay, stepDay, dayOf, dayKey, parseDay, type CalendarDay } from '../analytics/onThisDay.ts'
 import { TweetView } from '../ui/TweetView.tsx'
 import { Button, Empty, Num } from '../ui/primitives.tsx'
@@ -23,7 +23,6 @@ function yearsAgo(year: number): string {
 
 export function OnThisDay() {
   const store = useStore()
-  const navigate = useNavigate()
   const [dayParam, setDay] = useParam('day')
   const [replies, setReplies] = useParam('replies')
 
@@ -92,10 +91,7 @@ export function OnThisDay() {
                 <span className="ml-auto"><Num value={tweets.length} /> {tweets.length === 1 ? 'tweet' : 'tweets'}</span>
               </h2>
               {tweets.map((t) => (
-                <TweetView
-                  key={t.id} tweet={t} handle={store.meta.handle}
-                  onOpenMedia={(id, i) => navigate('gallery', new URLSearchParams({ item: `${id}:${i}` }))}
-                />
+                <TweetView key={t.id} tweet={t} handle={store.meta.handle} />
               ))}
             </section>
           ))}

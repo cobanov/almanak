@@ -5,7 +5,8 @@
 
 import type { Tweet, ArchiveMeta } from '../archive/types.ts'
 import type { MediaLoader } from '../media/loader.ts'
-import { statusUrl } from '../archive/segments.ts'
+import { plainText, repliedTo, statusUrl } from '../archive/segments.ts'
+import { bucketStart, dayNumber, isoDay, yearOf } from '../store/calendar.ts'
 import { renderPage } from './page.ts'
 
 function save(blob: Blob, filename: string) {
@@ -18,7 +19,7 @@ function save(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const stamp = () => new Date().toISOString().slice(0, 10)
+const stamp = () => isoDay(Date.now())
 
 export function exportJson(tweets: Tweet[], handle: string, name = handle) {
   const payload = tweets.map((t) => ({
@@ -48,14 +49,14 @@ export function exportCsv(tweets: Tweet[], handle: string, name = handle) {
 }
 
 export function exportMarkdown(tweets: Tweet[], handle: string, name = handle) {
-  const lines = [`# @${handle}`, '', `${tweets.length.toLocaleString()} tweets. Exported ${stamp()}.`, '']
+  const lines = [`# @${handle}`, '', `${tweets.length.toLocaleString('en')} tweets. Exported ${stamp()}.`, '']
   let lastYear = ''
   for (const t of [...tweets].sort((a, b) => a.at - b.at)) {
-    const date = new Date(t.at)
-    const year = String(date.getUTCFullYear())
+    const year = String(yearOf(t.at))
     if (year !== lastYear) { lines.push(`## ${year}`, ''); lastYear = year }
-    lines.push(`**${date.toISOString().slice(0, 10)}** · [${t.kind}](${statusUrl(handle, t.id)})`, '')
-    lines.push(t.text.split('\n').map((l) => `> ${l}`).join('\n'), '')
+    const to = t.kind === 'reply' ? ` to ${repliedTo(t).map((h) => `@${h}`).join(' ')}` : ''
+    lines.push(`**${isoDay(t.at)}** · [${t.kind}](${statusUrl(handle, t.id)})${to}`, '')
+    lines.push(plainText(t, 'href').split('\n').map((l) => `> ${l}`).join('\n'), '')
   }
   save(new Blob([lines.join('\n')], { type: 'text/markdown' }), `${name}-${stamp()}.md`)
 }
@@ -117,8 +118,8 @@ export async function archivePoster(tweets: Tweet[], meta: ArchiveMeta) {
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
 
-  const firstYear = new Date(meta.firstAt).getUTCFullYear()
-  const lastYear = new Date(meta.lastAt).getUTCFullYear()
+  const firstYear = yearOf(meta.firstAt)
+  const lastYear = yearOf(meta.lastAt)
   const years = lastYear - firstYear + 1
 
   const marginX = 90, marginTop = 190, marginBottom = 110
@@ -132,10 +133,8 @@ export async function archivePoster(tweets: Tweet[], meta: ArchiveMeta) {
   }
 
   for (const t of tweets) {
-    const d = new Date(t.at)
-    const year = d.getUTCFullYear()
-    const startOfYear = Date.UTC(year, 0, 1)
-    const dayOfYear = Math.floor((t.at - startOfYear) / 86_400_000)
+    const year = yearOf(t.at)
+    const dayOfYear = dayNumber(t.at) - dayNumber(bucketStart(t.at, 'year'))
 
     const x = marginX + dayOfYear * dayW
     const y = marginTop + (year - firstYear) * rowH + rowH / 2
@@ -165,7 +164,7 @@ export async function archivePoster(tweets: Tweet[], meta: ArchiveMeta) {
   ctx.fillStyle = dim
   ctx.font = '400 15px "IBM Plex Mono", monospace'
   ctx.fillText(
-    `${meta.tweetCount.toLocaleString()} tweets · ${firstYear}–${lastYear} · one mark per tweet, sized by likes`,
+    `${meta.tweetCount.toLocaleString('en')} tweets · ${firstYear}–${lastYear} · one mark per tweet, sized by likes`,
     marginX, 122,
   )
 

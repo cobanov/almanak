@@ -13,39 +13,17 @@
  * away and remain visible as the track's dimmed band.
  */
 
-import { useMemo, useState, useEffect, useCallback, useRef, useDeferredValue } from 'react'
+import { useMemo, useState, useEffect, useCallback, useDeferredValue } from 'react'
 import { useStore } from '../app/state.tsx'
 import { useParam, useNavigate } from '../app/router.ts'
 import { Scrubber } from '../timeline/Scrubber.tsx'
 import { detectEras } from '../timeline/eras.ts'
 import { Inspector, computeRangeStats, formatRange } from '../timeline/Inspector.tsx'
-import { TweetView } from '../ui/TweetView.tsx'
+import { TweetList } from '../ui/TweetList.tsx'
 import type { Granularity } from '../store/TweetStore.ts'
 import { Num } from '../ui/primitives.tsx'
-import { bucketStart } from '../store/MemoryStore.ts'
+import { bucketStart, bucketEnd, stepBucket, isoDay } from '../store/calendar.ts'
 import { useEraLabels } from '../timeline/useEraLabels.ts'
-
-/** End of the bucket that starts at `at`. Months and years are not fixed-width. */
-function bucketEnd(at: number, g: Granularity): number {
-  const d = new Date(at)
-  switch (g) {
-    case 'year': return Date.UTC(d.getUTCFullYear() + 1, 0, 1)
-    case 'month': return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
-    case 'week': return at + 7 * 86_400_000
-    case 'day': return at + 86_400_000
-  }
-}
-
-/** Start of the bucket `steps` away from the one containing `at`. */
-function stepBucket(at: number, g: Granularity, steps: number): number {
-  const d = new Date(bucketStart(at, g))
-  switch (g) {
-    case 'year': return Date.UTC(d.getUTCFullYear() + steps, 0, 1)
-    case 'month': return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + steps, 1)
-    case 'week': return +d + steps * 7 * 86_400_000
-    case 'day': return +d + steps * 86_400_000
-  }
-}
 
 export function Timeline() {
   const store = useStore()
@@ -55,7 +33,7 @@ export function Timeline() {
   const [showReplies, setShowReplies] = useParam('replies')
   const [panelParam, setPanel] = useParam('panel')
   const [narrow, setNarrow] = useState(() => window.innerWidth < 900)
-  const listRef = useRef<HTMLDivElement>(null)
+  const [revealed, setRevealed] = useState<{ id: string } | null>(null)
 
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < 900)
@@ -126,25 +104,22 @@ export function Timeline() {
   const step = useCallback((direction: -1 | 1) => {
     goTo(stepBucket(deferredPosition, g, direction))
   }, [goTo, deferredPosition, g])
+  /** Whether there is any archive left on each side. */
+  const canStep = { back: from > store.meta.firstAt, forward: to <= store.meta.lastAt }
 
-  /** Scroll a tweet into view, and flash it so the eye can find it. */
+  /** Bring a tweet into view, wherever it is and even if it is a hidden reply. */
   const reveal = useCallback((id: string) => {
     const target = store.byId(id)
     if (!target) return
-    // It may live outside the current bucket — move there first.
     if (target.at < from || target.at >= to) goTo(target.at)
-    requestAnimationFrame(() => {
-      const el = listRef.current?.querySelector(`[data-tweet="${id}"]`)
-      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      el?.classList.add('flash')
-      setTimeout(() => el?.classList.remove('flash'), 1200)
-    })
-  }, [store, from, to, goTo])
+    if (target.kind === 'reply') setShowReplies('yes')
+    setRevealed({ id: target.id })
+  }, [store, from, to, goTo, setShowReplies])
 
   const openRange = useCallback(() => {
     const p = new URLSearchParams()
-    p.set('from', new Date(from).toISOString().slice(0, 10))
-    p.set('to', new Date(to - 1).toISOString().slice(0, 10))
+    p.set('from', isoDay(from))
+    p.set('to', isoDay(to - 1))
     navigate('tweets', p)
   }, [from, to, navigate])
 
@@ -156,6 +131,7 @@ export function Timeline() {
       granularity={g}
       onGranularity={setGranularity}
       onStep={step}
+      canStep={canStep}
       onCollapse={() => setPanel('off')}
       onReveal={reveal}
       onOpenRange={openRange}
@@ -184,7 +160,7 @@ export function Timeline() {
           >⟩</button>
         )}
 
-        <div ref={listRef} className="flex-1 min-w-0 overflow-auto">
+        <div className="flex-1 min-w-0 flex flex-col">
           {narrow && (
             <MobileSummary
               label={formatRange(from, g)}
@@ -193,34 +169,21 @@ export function Timeline() {
               granularity={g}
               onGranularity={setGranularity}
               onStep={step}
+              canStep={canStep}
             />
           )}
-          <div className="max-w-2xl mx-auto">
-            {visible.length === 0 ? (
-              <div className="p-8 text-sm text-[var(--text-dim)] leading-relaxed">
-                {stats.count === 0
-                  ? <>Nothing in {formatRange(from, g)}. Drag the track, or step with the arrows.</>
-                  : <>Only replies here. <button
-                      onClick={() => setShowReplies('yes')}
-                      className="text-[var(--accent)] hover:underline"
-                    >Show replies</button> to read them.</>}
-              </div>
-            ) : (
-              visible.map((t) => (
-                <div key={t.id} data-tweet={t.id} className="gate-in">
-                  <TweetView
-                    tweet={t}
-                    handle={store.meta.handle}
-                    onOpenMedia={(id, i) => {
-                      const p = new URLSearchParams()
-                      p.set('item', `${id}:${i}`)
-                      navigate('gallery', p)
-                    }}
-                  />
-                </div>
-              ))
-            )}
-          </div>
+          {visible.length === 0 ? (
+            <div className="p-8 max-w-2xl mx-auto w-full text-sm text-[var(--text-dim)] leading-relaxed">
+              {stats.count === 0
+                ? <>Nothing in {formatRange(from, g)}. Drag the track, or step with the arrows.</>
+                : <>Only replies here. <button
+                    onClick={() => setShowReplies('yes')}
+                    className="text-[var(--accent)] hover:underline"
+                  >Show replies</button> to read them.</>}
+            </div>
+          ) : (
+            <TweetList tweets={visible} handle={store.meta.handle} reveal={revealed} />
+          )}
         </div>
       </div>
 
@@ -237,7 +200,7 @@ export function Timeline() {
             }`}
           >
             <span className="w-2 h-2 bg-[var(--text-dim)] opacity-40 rounded-[1px]" />
-            replies (<Num value={replyCount} />) {showReplies === 'yes' ? 'shown' : 'hidden'}
+            <span>replies (<Num value={replyCount} />) {showReplies === 'yes' ? 'shown' : 'hidden'}</span>
           </button>
           {hiddenCount > 0 && (
             <button onClick={reset} className="hover:text-[var(--text)]">
@@ -266,23 +229,24 @@ export function Timeline() {
 }
 
 /** On narrow screens the panel becomes one line above the list, never hidden. */
-function MobileSummary({ label, count, likes, granularity, onGranularity, onStep }: {
+function MobileSummary({ label, count, likes, granularity, onGranularity, onStep, canStep }: {
   label: string; count: number; likes: number
   granularity: Granularity
   onGranularity(g: Granularity): void
   onStep(d: -1 | 1): void
+  canStep: { back: boolean; forward: boolean }
 }) {
   return (
-    <div className="sticky top-0 z-10 bg-[var(--surface)] border-b border-[var(--edge)] px-3 py-2">
+    <div className="shrink-0 bg-[var(--surface)] border-b border-[var(--edge)] px-3 py-2">
       <div className="flex items-center gap-2">
-        <button onClick={() => onStep(-1)} aria-label="Previous period"
-                className="text-[var(--text-dim)] hover:text-[var(--accent)] px-1">‹</button>
+        <button onClick={() => onStep(-1)} disabled={!canStep.back} aria-label="Previous period"
+                className="text-[var(--text-dim)] hover:text-[var(--accent)] px-3 py-1 -ml-2 disabled:opacity-30">‹</button>
         <span className="display text-sm flex-1 truncate">{label}</span>
         <span data-numeric className="text-xs text-[var(--text-dim)]">
-          {count.toLocaleString()} · ♥ {likes.toLocaleString()}
+          {count.toLocaleString('en')} · ♥ {likes.toLocaleString('en')}
         </span>
-        <button onClick={() => onStep(1)} aria-label="Next period"
-                className="text-[var(--text-dim)] hover:text-[var(--accent)] px-1">›</button>
+        <button onClick={() => onStep(1)} disabled={!canStep.forward} aria-label="Next period"
+                className="text-[var(--text-dim)] hover:text-[var(--accent)] px-3 py-1 -mr-2 disabled:opacity-30">›</button>
       </div>
       <div className="flex mt-2 rounded-sm border border-[var(--edge)] overflow-hidden">
         {(['year', 'month', 'week', 'day'] as Granularity[]).map((g) => (

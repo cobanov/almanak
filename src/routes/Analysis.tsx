@@ -11,6 +11,8 @@ import { useMemo, useState, Fragment } from 'react'
 import { useStore } from '../app/state.tsx'
 import { useNavigate } from '../app/router.ts'
 import { Panel, Caveat, Num, Pct } from '../ui/primitives.tsx'
+import { isoDay as day } from '../store/calendar.ts'
+import { plainText } from '../archive/segments.ts'
 import {
   punchcard, clientsOverTime, vocabularyDrift, orbit, replyRatio,
   gaps, nocturnal, firstUse, housekeeping,
@@ -49,7 +51,7 @@ export function Analysis() {
   const card = useMemo(() => punchcard(tweets, utc), [tweets, utc])
   const clients = useMemo(() => clientsOverTime(tweets), [tweets])
   const vocab = useMemo(() => vocabularyDrift(tweets), [tweets])
-  const orbits = useMemo(() => orbit(tweets), [tweets])
+  const orbits = useMemo(() => orbit(tweets, store.meta.handle), [tweets, store])
   const ratios = useMemo(() => replyRatio(tweets), [tweets])
   const silence = useMemo(() => gaps(tweets), [tweets])
   const night = useMemo(() => nocturnal(tweets, utc), [tweets, utc])
@@ -62,8 +64,6 @@ export function Analysis() {
     navigate('tweets', p)
   }
 
-  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-
   return (
     <div className="h-full overflow-auto">
       <div className="max-w-5xl mx-auto p-4 grid gap-4 md:grid-cols-2">
@@ -75,8 +75,8 @@ export function Analysis() {
             reading it as UTC when you did not live there is how this chart goes wrong everywhere else.</>}
           className="md:col-span-2"
         >
-          <div className="overflow-x-auto">
-            <div className="inline-grid gap-[2px]" style={{ gridTemplateColumns: 'auto repeat(24, 1fr)' }}>
+          <div>
+            <div className="grid gap-px sm:gap-[2px]" style={{ gridTemplateColumns: 'auto repeat(24, minmax(0, 1fr))' }}>
               <span />
               {Array.from({ length: 24 }, (_, h) => (
                 <span key={h} className="text-[9px] text-[var(--text-dim)] text-center tnum">
@@ -85,7 +85,7 @@ export function Analysis() {
               ))}
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, row) => (
                 <Fragment key={label}>
-                  <span className="text-[10px] text-[var(--text-dim)] pr-2 leading-4">{label}</span>
+                  <span className="text-[10px] text-[var(--text-dim)] pr-2 leading-4 sm:leading-5">{label}</span>
                   {card.grid[row].map((n, h) => (
                     <button
                       key={`${row}-${h}`}
@@ -97,7 +97,7 @@ export function Analysis() {
                         hour: String(h),
                         ...(utc ? { tz: 'utc' } : {}),
                       })}
-                      className={`w-full h-4 min-w-[14px] rounded-[1px] transition-transform ${
+                      className={`w-full h-4 sm:h-5 rounded-[1px] transition-transform ${
                         n === 0 ? 'cursor-default' : 'hover:scale-125 hover:ring-1 hover:ring-[var(--text)]'
                       }`}
                       style={{
@@ -165,7 +165,7 @@ export function Analysis() {
                     )
                   ))}
                 </div>
-                <span className="tnum text-[10px] text-[var(--text-dim)] w-12 text-right">{r.total}</span>
+                <span className="tnum text-[10px] text-[var(--text-dim)] w-12 text-right">{r.total.toLocaleString('en')}</span>
               </div>
             ))}
           </div>
@@ -180,11 +180,11 @@ export function Analysis() {
 
         <Panel
           title="Vocabulary drift"
-          note={<>Terms that were distinctively each year's, by TF-IDF against the whole archive.
-            <span className="inferred"> generated, and weaker on Turkish than on English</span></>}
+          note={<>Words you used more that year than in the others. A rough guess, and rougher in Turkish
+            than in English.</>}
           className="md:col-span-2"
         >
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))` }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(112px, 1fr))` }}>
             {vocab.map((y) => (
               <div key={y.year}>
                 <p className="tnum text-xs text-[var(--accent)] mb-1.5">{y.year}</p>
@@ -192,14 +192,14 @@ export function Analysis() {
                   {y.terms.map((t) => (
                     <li key={t.term}>
                       <button onClick={() => drill({ q: t.term, from: `${y.year}-01-01`, to: `${y.year}-12-31` })}
-                              className="text-xs hover:text-[var(--accent)] text-left">
+                              className="text-xs hover:text-[var(--accent)] text-left break-words max-w-full">
                         {t.term}
                         <span className="tnum text-[10px] text-[var(--text-dim)] ml-1.5">{t.count}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
-                <p className="text-[10px] text-[var(--text-dim)] mt-1 tnum">of {y.total}</p>
+                <p className="text-[10px] text-[var(--text-dim)] mt-1 tnum">of {y.total.toLocaleString('en')}</p>
               </div>
             ))}
           </div>
@@ -300,26 +300,26 @@ export function Analysis() {
           {first && (
             <button onClick={() => drill({ q: term })} className="text-left w-full">
               <p className="tnum text-xs text-[var(--accent)] mb-1">{day(first.at)}</p>
-              <p className="text-sm leading-relaxed line-clamp-4">{first.text}</p>
+              <p className="text-sm leading-relaxed line-clamp-4">{plainText(first)}</p>
             </button>
           )}
         </Panel>
 
         <Panel title="Housekeeping" className="md:col-span-2">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-y-3 gap-x-4 text-sm">
-            <div><dt className="text-[var(--text-dim)] text-xs">Tweets</dt><dd data-numeric>{stats.total.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">Photos</dt><dd data-numeric>{stats.media.photos.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">Videos</dt><dd data-numeric>{stats.media.videos.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">GIFs</dt><dd data-numeric>{stats.media.gifs.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">Deleted</dt><dd data-numeric>{stats.deleted.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">Edited</dt><dd data-numeric>{stats.edited.toLocaleString()}</dd></div>
-            <div><dt className="text-[var(--text-dim)] text-xs">Missing media</dt><dd data-numeric>{stats.media.missing.toLocaleString()}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Tweets</dt><dd data-numeric>{stats.total.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Photos</dt><dd data-numeric>{stats.media.photos.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Videos</dt><dd data-numeric>{stats.media.videos.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">GIFs</dt><dd data-numeric>{stats.media.gifs.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Deleted</dt><dd data-numeric>{stats.deleted.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Edited</dt><dd data-numeric>{stats.edited.toLocaleString('en')}</dd></div>
+            <div><dt className="text-[var(--text-dim)] text-xs">Missing media</dt><dd data-numeric>{stats.media.missing.toLocaleString('en')}</dd></div>
             <div><dt className="text-[var(--text-dim)] text-xs">Languages</dt><dd data-numeric>{stats.languages.length}</dd></div>
           </dl>
           <Caveat>
             Likes and retweets are as of the export date, not live, and{' '}
             <Num value={stats.engagementZero} /> tweets show zero of both — some genuinely have none,
-            some were never counted. Retweet text is stored cut off and cannot be recovered.{' '}
+            some were never counted. Retweets and long posts are stored cut off and cannot be recovered.{' '}
             <Num value={stats.placeholderLangs} /> tweets carry a language code that is not a
             language (<code>qme</code>, <code>zxx</code>) and are excluded from the language count.
           </Caveat>

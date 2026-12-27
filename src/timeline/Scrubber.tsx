@@ -13,6 +13,7 @@
 
 import { useRef, useEffect, useCallback, useState, useMemo } from 'react'
 import type { Bucket, Granularity } from '../store/TweetStore.ts'
+import { bucketEnd, yearOf } from '../store/calendar.ts'
 import type { Era } from './eras.ts'
 
 const GRANULARITIES: Granularity[] = ['year', 'month', 'week', 'day']
@@ -21,7 +22,7 @@ interface Props {
   buckets: Bucket[]
   granularity: Granularity
   onGranularity(g: Granularity): void
-  /** Current position, UTC ms. */
+  /** Current position, in milliseconds. */
   position: number
   onPosition(at: number): void
   eras: Era[]
@@ -56,15 +57,24 @@ export function Scrubber({
 
   const range = useMemo(() => {
     if (buckets.length === 0) return { min: 0, max: 1 }
-    return { min: buckets[0].at, max: buckets[buckets.length - 1].at || buckets[0].at + 1 }
-  }, [buckets])
+    return { min: buckets[0].at, max: bucketEnd(buckets[buckets.length - 1].at, granularity) }
+  }, [buckets, granularity])
+
+  // Each bar covers its own stretch of time. Spacing them evenly put them out
+  // of step with the gate, the silences and the eras, which are all placed by
+  // date, wherever a period had no tweets and so no bar.
+  const spans = useMemo(
+    () => buckets.map((b) => ({ ...b, end: bucketEnd(b.at, granularity) })),
+    [buckets, granularity],
+  )
 
   const toFraction = useCallback(
     (at: number) => (at - range.min) / Math.max(1, range.max - range.min),
     [range],
   )
   const fromFraction = useCallback(
-    (f: number) => range.min + f * (range.max - range.min),
+    // Up to the last moment, not the first one past the archive's end.
+    (f: number) => Math.min(range.max - 1, range.min + f * (range.max - range.min)),
     [range],
   )
 
@@ -94,14 +104,14 @@ export function Scrubber({
     let peak = 1
     for (const b of buckets) if (b.total > peak) peak = b.total
     const along = vertical ? h : w
-    const step = along / buckets.length
-    const barW = Math.max(1, step - (step > 4 ? 1 : 0))
     const depth = vertical ? w : h
 
     const light = css('--text'), dim = css('--text-dim'), accent = css('--accent')
 
-    buckets.forEach((b, i) => {
-      const at = i * step
+    for (const b of spans) {
+      const at = toFraction(b.at) * along
+      const step = toFraction(b.end) * along - at
+      const barW = Math.max(1, step - (step > 4 ? 1 : 0))
       const totalLen = (b.total / peak) * (depth - 18)
       const replyLen = (b.replies / peak) * (depth - 18)
 
@@ -117,7 +127,7 @@ export function Scrubber({
       const originalLen = totalLen - replyLen
       if (vertical) ctx.fillRect(replyLen, at, originalLen, barW)
       else ctx.fillRect(at, depth - totalLen, barW, originalLen)
-    })
+    }
     ctx.globalAlpha = 1
 
     // Silences: the longest gaps get their own hatched band. The brief called
@@ -151,18 +161,21 @@ export function Scrubber({
     // The gate: a lit band at the current position.
     const f = Math.min(1, Math.max(0, toFraction(position)))
     const gate = f * along
-    const gateW = Math.max(step, 3)
+    const lit = spans.findLast((b) => b.at <= position)
+    const inside = lit && position < lit.end
+    const litAt = inside ? toFraction(lit.at) * along : gate - 1.5
+    const litW = inside ? Math.max(3, toFraction(lit.end) * along - litAt) : 3
 
     ctx.fillStyle = accent
     ctx.globalAlpha = 0.16
-    if (vertical) ctx.fillRect(0, gate - gateW / 2, w, gateW)
-    else ctx.fillRect(gate - gateW / 2, 0, gateW, h)
+    if (vertical) ctx.fillRect(0, litAt, w, litW)
+    else ctx.fillRect(litAt, 0, litW, h)
 
     ctx.globalAlpha = 1
     ctx.fillStyle = accent
     if (vertical) ctx.fillRect(0, gate - 1, w, 2)
     else ctx.fillRect(gate - 1, 0, 2, h)
-  }, [buckets, position, toFraction, vertical, gaps])
+  }, [buckets, spans, position, toFraction, vertical, gaps])
 
   useEffect(() => {
     paint()
@@ -226,8 +239,8 @@ export function Scrubber({
   // --- keyboard and zoom ----------------------------------------------------
 
   const nudge = useCallback((steps: number) => {
-    const i = buckets.findIndex((b) => b.at >= position)
-    const next = Math.min(buckets.length - 1, Math.max(0, (i < 0 ? buckets.length - 1 : i) + steps))
+    const i = Math.max(0, buckets.findLastIndex((b) => b.at <= position))
+    const next = Math.min(buckets.length - 1, Math.max(0, i + steps))
     if (buckets[next]) onPosition(buckets[next].at)
   }, [buckets, position, onPosition])
 
@@ -239,7 +252,7 @@ export function Scrubber({
       case 'PageUp': e.preventDefault(); nudge(-10); break
       case 'PageDown': e.preventDefault(); nudge(10); break
       case 'Home': e.preventDefault(); onPosition(range.min); break
-      case 'End': e.preventDefault(); onPosition(range.max); break
+      case 'End': e.preventDefault(); onPosition(range.max - 1); break
       case '+': case '=':
         e.preventDefault()
         if (level < GRANULARITIES.length - 1) onGranularity(GRANULARITIES[level + 1])
@@ -268,7 +281,7 @@ export function Scrubber({
     }
   }
 
-  const fmt = useMemo(() => new Intl.DateTimeFormat(undefined, {
+  const fmt = useMemo(() => new Intl.DateTimeFormat('en', {
     year: 'numeric',
     ...(granularity !== 'year' ? { month: 'short' } : {}),
     ...(granularity === 'day' || granularity === 'week' ? { day: 'numeric' } : {}),
@@ -304,8 +317,8 @@ export function Scrubber({
           {/* Eras annotate the track. Labels are generated, so they are set as inferred. */}
           <div className="relative h-5 mt-0.5">
             {eras.map((era) => {
-              const left = toFraction(era.from) * 100
-              const width = Math.max(0, (toFraction(era.to) - toFraction(era.from)) * 100)
+              const left = Math.max(0, toFraction(era.from)) * 100
+              const width = Math.max(0, toFraction(era.to) * 100 - left)
               if (width < 4) return null
               const isEditing = editing === era.from
               return (
@@ -314,8 +327,8 @@ export function Scrubber({
                   className="absolute top-0 border-l border-[var(--edge)] pl-1.5 overflow-hidden whitespace-nowrap group"
                   style={{ left: `${left}%`, width: `${width}%` }}
                   title={era.edited
-                    ? `${era.tweets.toLocaleString()} tweets — you named this one`
-                    : `${era.tweets.toLocaleString()} tweets — label inferred from posting volume and distinctive terms. Click to rename.`}
+                    ? `${era.tweets.toLocaleString('en')} tweets — you named this one`
+                    : `${era.tweets.toLocaleString('en')} tweets — label inferred from posting volume and distinctive terms. Click to rename.`}
                 >
                   {isEditing ? (
                     <input
@@ -354,11 +367,11 @@ export function Scrubber({
           </div>
 
           <div className="flex items-center justify-between mt-1 text-[10px] text-[var(--text-dim)]">
-            <span className="tnum">{new Date(range.min).getUTCFullYear()}</span>
+            <span className="tnum">{yearOf(range.min)}</span>
             <span className="flex items-center gap-2">
               <span className="tnum text-[var(--accent)]">{fmt.format(new Date(position))}</span>
             </span>
-            <span className="tnum">{new Date(range.max).getUTCFullYear()}</span>
+            <span className="tnum">{yearOf(range.max - 1)}</span>
           </div>
         </>
       )}

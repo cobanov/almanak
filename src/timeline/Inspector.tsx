@@ -14,7 +14,8 @@ import type { Tweet, Thread } from '../archive/types.ts'
 import type { Granularity } from '../store/TweetStore.ts'
 import type { MemoryStore } from '../store/MemoryStore.ts'
 
-import { statusUrl } from '../archive/segments.ts'
+import { plainText, statusUrl } from '../archive/segments.ts'
+import { bucketEnd, dayNumber, isoDay, yearOf } from '../store/calendar.ts'
 
 const GRANULARITIES: Granularity[] = ['year', 'month', 'week', 'day']
 
@@ -82,6 +83,7 @@ interface Props {
   onGranularity(g: Granularity): void
   /** Step by whole buckets. */
   onStep(direction: -1 | 1): void
+  canStep: { back: boolean; forward: boolean }
   onCollapse(): void
   /** Scroll a tweet into view in the centre list. */
   onReveal(id: string): void
@@ -94,7 +96,7 @@ interface Props {
 }
 
 export function Inspector({
-  stats, from, to, granularity, onGranularity, onStep, onCollapse,
+  stats, from, to, granularity, onGranularity, onStep, canStep, onCollapse,
   onReveal, onOpenRange, onFilterMention, handle, silence,
 }: Props) {
   const label = useMemo(() => formatRange(from, granularity), [from, granularity])
@@ -106,14 +108,16 @@ export function Inspector({
         <div className="flex items-center gap-1">
           <button
             onClick={() => onStep(-1)}
+            disabled={!canStep.back}
             aria-label="Previous period"
-            className="px-1.5 py-0.5 text-[var(--text-dim)] hover:text-[var(--accent)] rounded-sm"
+            className="disabled:opacity-30 px-1.5 py-0.5 text-[var(--text-dim)] hover:text-[var(--accent)] rounded-sm"
           >‹</button>
           <h2 className="display text-base flex-1 text-center tabular-nums">{label}</h2>
           <button
             onClick={() => onStep(1)}
+            disabled={!canStep.forward}
             aria-label="Next period"
-            className="px-1.5 py-0.5 text-[var(--text-dim)] hover:text-[var(--accent)] rounded-sm"
+            className="disabled:opacity-30 px-1.5 py-0.5 text-[var(--text-dim)] hover:text-[var(--accent)] rounded-sm"
           >›</button>
           <button
             onClick={onCollapse}
@@ -146,7 +150,7 @@ export function Inspector({
         <div className="px-3 py-3 space-y-4">
           <section>
             <div className="flex items-baseline gap-2">
-              <span data-numeric className="text-3xl">{stats.count.toLocaleString()}</span>
+              <span data-numeric className="text-3xl">{stats.count.toLocaleString('en')}</span>
               <span className="text-xs text-[var(--text-dim)]">
                 {stats.count === 1 ? 'tweet' : 'tweets'}
               </span>
@@ -156,7 +160,7 @@ export function Inspector({
                   className={`ml-auto text-xs ${
                     stats.delta >= 0 ? 'text-[var(--accent)]' : 'text-[var(--text-dim)]'
                   }`}
-                  title={`Previous period held ${stats.previousCount.toLocaleString()}`}
+                  title={`Previous period held ${stats.previousCount.toLocaleString('en')}`}
                 >
                   {stats.delta >= 0 ? '+' : ''}{Math.round(stats.delta * 100)}%
                 </span>
@@ -177,7 +181,7 @@ export function Inspector({
                 <li key={k} className="flex items-center gap-1.5 text-[11px]">
                   <span className="w-1.5 h-1.5 rounded-[1px]" style={{ background: kindColor(k) }} />
                   <span className="text-[var(--text-dim)] capitalize">{k}</span>
-                  <span data-numeric className="ml-auto">{stats.kinds[k].toLocaleString()}</span>
+                  <span data-numeric className="ml-auto">{stats.kinds[k].toLocaleString('en')}</span>
                 </li>
               ))}
             </ul>
@@ -186,16 +190,16 @@ export function Inspector({
           <section className="border-t border-[var(--edge)] pt-3">
             <dl className="grid grid-cols-2 gap-y-2 text-xs">
               <dt className="text-[var(--text-dim)]">Likes</dt>
-              <dd data-numeric className="text-right">{stats.likes.toLocaleString()}</dd>
+              <dd data-numeric className="text-right">{stats.likes.toLocaleString('en')}</dd>
               <dt className="text-[var(--text-dim)]">Retweets</dt>
-              <dd data-numeric className="text-right">{stats.retweets.toLocaleString()}</dd>
+              <dd data-numeric className="text-right">{stats.retweets.toLocaleString('en')}</dd>
               {stats.media > 0 && (<>
                 <dt className="text-[var(--text-dim)]">Media</dt>
-                <dd data-numeric className="text-right">{stats.media.toLocaleString()}</dd>
+                <dd data-numeric className="text-right">{stats.media.toLocaleString('en')}</dd>
               </>)}
               {stats.threads > 0 && (<>
                 <dt className="text-[var(--text-dim)]">Threads</dt>
-                <dd data-numeric className="text-right">{stats.threads.toLocaleString()}</dd>
+                <dd data-numeric className="text-right">{stats.threads.toLocaleString('en')}</dd>
               </>)}
             </dl>
             {/* Stated once, here, rather than beside every figure. */}
@@ -214,12 +218,12 @@ export function Inspector({
                 className="text-left w-full group"
               >
                 <p className="text-xs leading-relaxed line-clamp-4 group-hover:text-[var(--accent)] transition-colors">
-                  {stats.top.text}
+                  {plainText(stats.top) || 'Media only'}
                 </p>
               </button>
               <div className="flex items-center gap-2 mt-1.5 text-[10px] text-[var(--text-dim)]">
-                <span data-numeric>♥ {stats.top.likes.toLocaleString()}</span>
-                <span data-numeric>↻ {stats.top.retweets.toLocaleString()}</span>
+                <span data-numeric>♥ {stats.top.likes.toLocaleString('en')}</span>
+                <span data-numeric>↻ {stats.top.retweets.toLocaleString('en')}</span>
                 <a
                   href={statusUrl(handle, stats.top.id)}
                   target="_blank" rel="noreferrer noopener"
@@ -269,8 +273,7 @@ function Silence({ from, to, silence, onReveal }: {
   // measure it from the surrounding tweets rather than from the bucket edges.
   const start = silence?.before?.at ?? from
   const end = silence?.after?.at ?? to
-  const days = Math.max(1, Math.round((end - start) / 86_400_000))
-  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+  const days = Math.max(1, dayNumber(end) - dayNumber(start))
 
   return (
     <div className="px-3 py-4 space-y-3">
@@ -279,7 +282,7 @@ function Silence({ from, to, silence, onReveal }: {
         Silent for <span data-numeric className="text-[var(--text)]">{days}</span>{' '}
         {days === 1 ? 'day' : 'days'}
         {silence?.before && silence?.after && (
-          <> — <span data-numeric>{iso(start)}</span> to <span data-numeric>{iso(end)}</span></>
+          <> — <span data-numeric>{isoDay(start)}</span> to <span data-numeric>{isoDay(end)}</span></>
         )}.
       </p>
       {silence?.before && (
@@ -288,7 +291,7 @@ function Silence({ from, to, silence, onReveal }: {
             Last before
           </p>
           <p className="text-xs line-clamp-3 group-hover:text-[var(--accent)] transition-colors">
-            {silence.before.text}
+            {plainText(silence.before)}
           </p>
         </button>
       )}
@@ -298,7 +301,7 @@ function Silence({ from, to, silence, onReveal }: {
             First after
           </p>
           <p className="text-xs line-clamp-3 group-hover:text-[var(--accent)] transition-colors">
-            {silence.after.text}
+            {plainText(silence.after)}
           </p>
         </button>
       )}
@@ -317,24 +320,13 @@ function kindColor(kind: string): string {
 }
 
 export function formatRange(at: number, g: Granularity): string {
-  const d = new Date(at)
+  const format = (ms: number, options: Intl.DateTimeFormatOptions) =>
+    new Date(ms).toLocaleDateString('en', options)
   switch (g) {
-    case 'year':
-      return String(d.getUTCFullYear())
-    case 'month':
-      return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    case 'week': {
-      const end = new Date(at + 6 * 86_400_000)
-      const sameMonth = end.getUTCMonth() === d.getUTCMonth()
-      const a = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
-      const b = end.toLocaleDateString(undefined, {
-        day: 'numeric', ...(sameMonth ? {} : { month: 'short' }), timeZone: 'UTC',
-      })
-      return `${a} – ${b}`
-    }
-    case 'day':
-      return d.toLocaleDateString(undefined, {
-        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-      })
+    case 'year': return String(yearOf(at))
+    case 'month': return format(at, { month: 'long', year: 'numeric' })
+    case 'week': return new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' })
+      .formatRange(at, bucketEnd(at, 'week') - 1)
+    case 'day': return format(at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
   }
 }

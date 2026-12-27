@@ -139,7 +139,8 @@ export const STOPWORDS = new Set([
   'biz', 'siz', 'onlar', 'var', 'yok', 'olan', 'oldu', 'olarak', 'diye',
   'ise', 'ya', 'yani', 'ancak', 'hem', 'sey', 'zaman', 'simdi', 'evet',
   'hayir', 'tamam', 'nasil', 'neden', 'niye', 'nerede', 'kim', 'hangi',
-  'bende', 'sanki', 'bile', 'zaten', 'belki', 'tabi', 'valla', 'abi',
+  'bende', 'sanki', 'bile', 'degil', 'veya', 'fakat', 'boyle', 'soyle', 'oyle',
+  'seyler', 'bunu', 'buna', 'onun', 'bana', 'sana', 'benim', 'senin', 'zaten', 'belki', 'tabi', 'valla', 'abi',
   // English
   'the', 'and', 'for', 'that', 'this', 'with', 'you', 'are', 'was', 'have',
   'before', 'after', 'than', 'then', 'worth', 'exactly', 'still', 'much',

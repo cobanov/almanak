@@ -2,10 +2,10 @@
  * The small set of shared pieces. Anything used once lives with its view.
  */
 
-import type { ReactNode, ButtonHTMLAttributes } from 'react'
+import { useState, type ReactNode, type ButtonHTMLAttributes } from 'react'
 
 export function Num({ value, className = '' }: { value: number; className?: string }) {
-  return <span data-numeric className={className}>{value.toLocaleString()}</span>
+  return <span data-numeric className={className}>{value.toLocaleString('en')}</span>
 }
 
 /**
@@ -18,7 +18,7 @@ export function Pct({ part, total, className = '' }: { part: number; total: numb
     <span className={className}>
       <span data-numeric>{pct.toFixed(1)}%</span>
       <span className="text-[var(--text-dim)] text-xs ml-1.5">
-        of <span data-numeric>{total.toLocaleString()}</span>
+        of <span data-numeric>{total.toLocaleString('en')}</span>
       </span>
     </span>
   )
@@ -40,11 +40,39 @@ export function Button({
   )
 }
 
+/** Says it worked, because a clipboard gives no sign of its own. */
+export function CopyButton({ text, title, className = '' }: { text(): string; title: string; className?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      title={title}
+      onClick={() => void navigator.clipboard.writeText(text()).then(() => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1800)
+      })}
+      className={`hover:text-[var(--accent)] ${className}`}
+    >{copied ? 'copied' : 'copy'}</button>
+  )
+}
+
+/** A filter that is on or off. */
+export function Chip({ active, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean }) {
+  return (
+    <button
+      {...rest} aria-pressed={active}
+      className={`px-2 py-1 rounded-sm border transition-colors shrink-0 ${
+        active ? 'border-[var(--accent)] text-[var(--accent)]'
+               : 'border-[var(--edge)] text-[var(--text-dim)] hover:border-[var(--text-dim)]'
+      } ${className}`}
+    />
+  )
+}
+
 export function Panel({ title, note, children, className = '' }: {
   title?: string; note?: ReactNode; children: ReactNode; className?: string
 }) {
   return (
-    <section className={`bg-[var(--surface)] border border-[var(--edge)] rounded-sm ${className}`}>
+    <section className={`min-w-0 bg-[var(--surface)] border border-[var(--edge)] rounded-sm ${className}`}>
       {title && (
         <header className="px-4 py-3 border-b border-[var(--edge)]">
           <h2 className="display text-sm tracking-tight">{title}</h2>

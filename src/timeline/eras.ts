@@ -10,10 +10,12 @@
 
 import type { Bucket } from '../store/TweetStore.ts'
 import type { Tweet } from '../archive/types.ts'
-import { tokenizeWithSurface, STOPWORDS } from '../archive/turkish.ts'
+import { TermIndex } from '../analytics/terms.ts'
+import { bucketEnd } from '../store/calendar.ts'
 
 export interface Era {
   from: number
+  /** Exclusive: the end of the era's last month. */
   to: number
   label: string
   tweets: number
@@ -58,62 +60,20 @@ export function detectEras(buckets: Bucket[], tweets: Tweet[], maxEras = 6): Era
   const bounds = [0, ...cuts, buckets.length]
   const medianVolume = [...buckets].map((b) => b.total).sort((a, b) => a - b)[buckets.length >> 1]
 
-  // Document frequency across the whole corpus, for the TF-IDF weighting.
-  const corpusDf = new Map<string, number>()
-  // As in the vocabulary panel: match on stems, label with real words.
-  const surfaces = new Map<string, Map<string, number>>()
-  const perTweetTerms = tweets.map((t) => {
-    const terms = new Set<string>()
-    for (const { stem, surface } of tokenizeWithSurface(t.text)) {
-      if (stem.length <= 2 || STOPWORDS.has(stem)) continue
-      let forms = surfaces.get(stem)
-      if (!forms) surfaces.set(stem, (forms = new Map()))
-      forms.set(surface, (forms.get(surface) ?? 0) + 1)
-      terms.add(stem)
-    }
-    for (const term of terms) corpusDf.set(term, (corpusDf.get(term) ?? 0) + 1)
-    return terms
-  })
-  const display = (stem: string): string => {
-    const forms = surfaces.get(stem)
-    if (!forms) return stem
-    let best = stem, bestN = -1
-    for (const [form, n] of forms) if (n > bestN) { best = form; bestN = n }
-    return best
-  }
-  const total = Math.max(1, tweets.length)
+  const index = new TermIndex(tweets)
 
   const eras: Era[] = []
   for (let s = 0; s < bounds.length - 1; s++) {
     const slice = buckets.slice(bounds[s], bounds[s + 1])
     if (slice.length === 0) continue
     const from = slice[0].at
-    const to = slice[slice.length - 1].at
+    const to = bucketEnd(slice[slice.length - 1].at, 'month')
     const count = slice.reduce((sum, b) => sum + b.total, 0)
     const meanVolume = count / slice.length
     const quiet = meanVolume < medianVolume * 0.45
 
-    // Terms distinctive to this stretch, weighted against the whole corpus.
-    const local = new Map<string, number>()
-    let inEra = 0
-    tweets.forEach((t, i) => {
-      if (t.at < from || t.at > to + 1) return
-      inEra++
-      for (const term of perTweetTerms[i]) local.set(term, (local.get(term) ?? 0) + 1)
-    })
-
-    let label = ''
-    if (!quiet && inEra > 20) {
-      const scored = [...local.entries()]
-        .filter(([, n]) => n >= Math.max(3, inEra * 0.01))
-        .map(([term, n]) => {
-          const tf = n / inEra
-          const idf = Math.log(total / (corpusDf.get(term) ?? 1))
-          return { term, score: tf * idf }
-        })
-        .sort((a, b) => b.score - a.score)
-      label = scored.slice(0, 2).map((s) => display(s.term)).join(' · ')
-    }
+    const { terms, total } = index.distinctive((t) => t.at >= from && t.at < to, 2)
+    let label = total > 20 ? terms.map((t) => t.term).join(' · ') : ''
     if (quiet) label = 'quiet'
 
     eras.push({ from, to, label: label || '—', tweets: count, quiet })

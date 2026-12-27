@@ -761,6 +761,24 @@ slicing 0 times out of 98. JavaScript strings are UTF-16, so
 containing an emoji before a mention — 1,875 of them in this archive.
 Slice `[...text]` instead, or convert the offsets once at parse time.
 
+**Those offsets count the HTML-escaped text.** `full_text` stores `&`, `<`
+and `>` as `&amp;`, `&lt;` and `&gt;`, and an offset counts all five
+characters of `&amp;`. Of 12 entities that follow an escape in this archive,
+12 land that way and none do against the unescaped text.
+
+**Attached media leaves a link behind.** All 2,081 tweets with media end in
+a `t.co` address that X never displays. It is listed under `entities.media`,
+not `entities.urls`, which is how to tell it from a link the author added.
+
+**Long posts are cut off with no flag.** The export holds roughly the first
+280 characters and an ellipsis, and `truncated` is still `false`. About 300
+of the tweets here end this way. X's own export omitted `note-tweet.js`, so
+the rest of the text is not in this archive.
+
+**Times are UTC.** Show them in local time and group them in local time too.
+Mixing the two put 941 of 10,091 tweets under a day other than the one
+printed beside them.
+
 **An edited tweet is stored once per revision.** Each revision is a separate
 record with its own `id_str`, and `edit_info` has two shapes: the original
 carries `edit_info.initial.editTweetIds` listing every revision, while later
