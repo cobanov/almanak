@@ -12,6 +12,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
     title: 'Move around',
     keys: [
       ['g then t', 'Timeline'],
+      ['g then d', 'On this day'],
       ['g then s', 'Tweets and search'],
       ['g then h', 'Threads'],
       ['g then l', 'Gallery'],

@@ -53,6 +53,12 @@ export class MediaLoader {
     return load
   }
 
+  /** The file itself, for an export. Not cached, and null when it is missing. */
+  async read(file: string): Promise<Blob | null> {
+    if (!file) return null
+    return this.#source.readMedia(file).catch(() => null)
+  }
+
   #evict() {
     while (this.#cache.size > MAX_ENTRIES) {
       const oldest = this.#cache.keys().next().value as string | undefined

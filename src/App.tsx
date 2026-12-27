@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './app/state.tsx'
 import { useLocation, useNavigate, ROUTES, type Route } from './app/router.ts'
 import { Import } from './routes/Import.tsx'
 import { Timeline } from './routes/Timeline.tsx'
+import { OnThisDay } from './routes/OnThisDay.tsx'
 import { Tweets } from './routes/Tweets.tsx'
 import { Threads } from './routes/Threads.tsx'
 import { Gallery } from './routes/Gallery.tsx'
@@ -14,7 +15,7 @@ import { takeHandoff } from './app/handoff.ts'
 import { DemoBanner } from './ui/DemoBanner.tsx'
 
 const LABELS: Record<Route, string> = {
-  import: 'Import', timeline: 'Timeline', tweets: 'Tweets', threads: 'Threads',
+  import: 'Import', timeline: 'Timeline', today: 'On this day', tweets: 'Tweets', threads: 'Threads',
   gallery: 'Gallery', analysis: 'Analysis', settings: 'Settings',
 }
 
@@ -80,7 +81,7 @@ function Chrome() {
       if (!armed) return
       armed = false
       const jump: Record<string, Route> = {
-        t: 'timeline', s: 'tweets', h: 'threads', l: 'gallery', a: 'analysis', c: 'settings',
+        t: 'timeline', d: 'today', s: 'tweets', h: 'threads', l: 'gallery', a: 'analysis', c: 'settings',
       }
       if (jump[e.key]) navigate(jump[e.key])
     }
@@ -89,7 +90,7 @@ function Chrome() {
   }, [navigate])
 
   const VIEWS: Partial<Record<Route, () => React.JSX.Element>> = {
-    timeline: Timeline, tweets: Tweets, threads: Threads,
+    timeline: Timeline, today: OnThisDay, tweets: Tweets, threads: Threads,
     gallery: Gallery, analysis: Analysis, settings: Settings,
   }
   const View = VIEWS[route] ?? Timeline

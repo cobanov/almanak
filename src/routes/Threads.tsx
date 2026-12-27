@@ -10,7 +10,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useStore } from '../app/state.tsx'
 import { useParam } from '../app/router.ts'
-import { TweetView, statusUrl } from '../ui/TweetView.tsx'
+import { TweetView } from '../ui/TweetView.tsx'
+import { SaveAs } from '../ui/SaveAs.tsx'
+import { statusUrl } from '../archive/segments.ts'
 import { Empty, Num } from '../ui/primitives.tsx'
 import type { Thread } from '../archive/types.ts'
 
@@ -102,6 +104,7 @@ export function Threads() {
                         className="text-[var(--text-dim)] hover:text-[var(--accent)]">
                   {copied ? 'copied' : 'copy as markdown'}
                 </button>
+                <SaveAs tweets={tweets} title={thread.preview.split('\n')[0]} />
                 <a href={statusUrl(store.meta.handle, thread.id)}
                    target="_blank" rel="noreferrer noopener"
                    className="text-[var(--text-dim)] hover:text-[var(--accent)]">

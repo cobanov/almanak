@@ -9,6 +9,7 @@ import { useStore } from '../app/state.tsx'
 import { useLocation, useParam, useNavigate } from '../app/router.ts'
 import { filtersFromParams } from '../store/filters.ts'
 import { TweetView } from '../ui/TweetView.tsx'
+import { SaveAs } from '../ui/SaveAs.tsx'
 import { Empty, Num } from '../ui/primitives.tsx'
 import type { TweetKind } from '../archive/types.ts'
 
@@ -196,7 +197,9 @@ export function Tweets() {
             </button>
           )}
 
-          <span className="ml-auto text-[var(--text-dim)]">
+          <span className="ml-auto" />
+          <SaveAs tweets={results} title={query ? `“${query}” by @${store.meta.handle}` : `Tweets by @${store.meta.handle}`} />
+          <span className="text-[var(--text-dim)]">
             <Num value={results.length} /> of <Num value={store.meta.tweetCount} />
           </span>
         </div>

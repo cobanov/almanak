@@ -12,6 +12,7 @@
 
 import { useState, useEffect, memo } from 'react'
 import type { Tweet } from '../archive/types.ts'
+import { linkSpans, statusUrl } from '../archive/segments.ts'
 import { useMedia } from '../app/state.tsx'
 import { matchRanges, type Range } from '../store/highlight.ts'
 
@@ -19,26 +20,6 @@ const dateFmt = new Intl.DateTimeFormat(undefined, {
   day: 'numeric', month: 'short', year: 'numeric',
 })
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
-
-export function statusUrl(handle: string, id: string) {
-  return `https://x.com/${handle}/status/${id}`
-}
-
-/**
- * Only these schemes are ever put in an href.
- *
- * X emits http(s) expanded_urls, so this is not a live vector — but the input
- * is a file the user supplies, and a malformed or hand-edited archive should
- * not be able to talk the renderer into a javascript: link.
- */
-function safeHref(url: string): string | null {
-  try {
-    const parsed = new URL(url, 'https://x.com')
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
-  } catch {
-    return null
-  }
-}
 
 /** `text.slice(from, to)` with the parts inside `ranges` wrapped in <mark>. */
 function marked(text: string, from: number, to: number, ranges: Range[]): React.ReactNode[] {
@@ -63,32 +44,21 @@ function marked(text: string, from: number, to: number, ranges: Range[]): React.
  */
 function renderText(tweet: Tweet, query = '') {
   const ranges = query ? matchRanges(tweet.text, query) : []
-  const spans = tweet.entities
-    .filter((e) => e.start !== null && e.end !== null && e.kind !== 'media')
-    .sort((a, b) => a.start! - b.start!)
-
   const out: React.ReactNode[] = []
   let cursor = 0
-  spans.forEach((e, i) => {
-    if (e.start! < cursor) return // overlapping entity, skip
-    if (e.start! > cursor) out.push(...marked(tweet.text, cursor, e.start!, ranges))
-    const raw =
-      e.kind === 'mention' ? `https://x.com/${encodeURIComponent(e.target)}`
-      : e.kind === 'hashtag' ? `https://x.com/hashtag/${encodeURIComponent(e.target)}`
-      : e.target
-    const href = safeHref(raw)
+  for (const { start, end, href, label } of linkSpans(tweet)) {
+    if (start > cursor) out.push(...marked(tweet.text, cursor, start, ranges))
     // A URL shows its display form, which the match offsets do not describe.
-    const text = e.kind === 'url' ? e.text : marked(tweet.text, e.start!, e.end!, ranges)
-
+    const text = label ?? marked(tweet.text, start, end, ranges)
     out.push(
       href
-        ? <a key={`e${i}`} href={href} target="_blank" rel="noreferrer noopener"
+        ? <a key={`e${start}`} href={href} target="_blank" rel="noreferrer noopener"
              className="text-[var(--accent)] hover:underline break-words">{text}</a>
         // A scheme we will not link. Show the text; do not make it clickable.
-        : <span key={`e${i}`} className="break-words">{text}</span>,
+        : <span key={`e${start}`} className="break-words">{text}</span>,
     )
-    cursor = e.end!
-  })
+    cursor = end
+  }
   if (cursor < tweet.text.length) out.push(...marked(tweet.text, cursor, tweet.text.length, ranges))
   return out
 }
