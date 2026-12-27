@@ -51,14 +51,12 @@ export function Settings() {
           )}
           {meta.absentFiles.length > 0 && (
             <Caveat>
-              X did not include {meta.absentFiles.join(', ')} in this export. Panels that would
-              need them are absent rather than empty.
+              Not in this export: {meta.absentFiles.join(', ')}.
             </Caveat>
           )}
           {meta.unverifiedPaths.length > 0 && (
             <Caveat>
-              These format paths ran but have never been tested against real data:{' '}
-              {meta.unverifiedPaths.join(', ')}.
+              Not tested on real data: {meta.unverifiedPaths.join(', ')}.
             </Caveat>
           )}
         </Panel>
@@ -73,7 +71,7 @@ export function Settings() {
           </div>
         </Panel>
 
-        <Panel title="Export" note="Everything is generated in this tab and saved straight to disk.">
+        <Panel title="Export">
           <div className="flex gap-2 flex-wrap">
             <Button onClick={() => exportJson(store.tweets, meta.handle)}>JSON</Button>
             <Button onClick={() => exportCsv(store.tweets, meta.handle)}>CSV</Button>
@@ -82,16 +80,11 @@ export function Settings() {
               Archive poster (PNG)
             </Button>
           </div>
-          <Caveat>
-            The poster draws one mark per tweet, positioned by time and coloured by kind. It is
-            rendered at 3× for print.
-          </Caveat>
         </Panel>
 
         <Panel title="Delete everything">
           <p className="text-sm text-[var(--text-dim)] leading-relaxed mb-3">
-            Clears every trace this app has stored on this device: remembered folders,
-            cached files, and offline data. Your actual archive folder is untouched.
+            Clears what this app stored on this device. Your archive files are not touched.
           </p>
           {!confirming ? (
             <Button variant="danger" onClick={() => setConfirming(true)}>Delete everything</Button>
