@@ -28,6 +28,30 @@ export const ALLOWED_DATA_FILES = [
   'ad-engagements.js',
 ] as const
 
+/**
+ * Files X splits once an account is large enough: tweets.js is followed by
+ * tweets-part1.js, tweets-part2.js and so on. Only these names may carry a
+ * part suffix, and the direct-message backstop below still runs first.
+ */
+export const SPLITTABLE_FILES = [
+  'tweets.js', 'tweet.js', 'deleted-tweets.js', 'note-tweet.js',
+] as const
+
+const PART_SUFFIX = /-part(\d+)\.js$/
+
+/** "tweets-part2.js" to { base: "tweets.js", part: 2 }. Unsplit files are part 0. */
+export function splitPart(name: string): { base: string; part: number } {
+  const m = name.match(PART_SUFFIX)
+  if (!m) return { base: name, part: 0 }
+  return { base: name.slice(0, m.index) + '.js', part: Number(m[1]) }
+}
+
+function isAllowedDataFile(name: string): boolean {
+  if ((ALLOWED_DATA_FILES as readonly string[]).includes(name)) return true
+  const { base, part } = splitPart(name)
+  return part > 0 && (SPLITTABLE_FILES as readonly string[]).includes(base)
+}
+
 /** Media directories the app is allowed to read from. */
 export const ALLOWED_MEDIA_DIRS = ['tweets_media', 'deleted_tweets_media'] as const
 
@@ -58,7 +82,7 @@ export function isDirectMessagePath(path: string): boolean {
 export function assertReadableDataFile(path: string): void {
   if (isDirectMessagePath(path)) throw new ForbiddenPathError(path)
   const name = path.split('/').pop() ?? ''
-  if (!(ALLOWED_DATA_FILES as readonly string[]).includes(name)) {
+  if (!isAllowedDataFile(name)) {
     throw new ForbiddenPathError(path)
   }
 }

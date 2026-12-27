@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { AppProvider, useApp } from './app/state.tsx'
 import { useLocation, useNavigate, ROUTES, type Route } from './app/router.ts'
 import { Import } from './routes/Import.tsx'
@@ -48,9 +48,13 @@ function Chrome() {
    * its own iframe, and a link to the demo should land on the demo rather
    * than on a screen asking you to press a button.
    */
+  const demoOpened = useRef(false)
   useEffect(() => {
     const wants = new URLSearchParams(window.location.search).get('demo') === '1'
-    if (wants && !archive && !progress) void openDemo()
+    // Once per load: after "Delete everything" the demo must not open itself again.
+    if (!wants || demoOpened.current || archive || progress) return
+    demoOpened.current = true
+    void openDemo()
   }, [archive, progress, openDemo])
 
   // Embedded in the landing page, the demo notice is redundant: the page it

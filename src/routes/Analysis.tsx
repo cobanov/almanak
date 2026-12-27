@@ -25,7 +25,7 @@ import {
  * height of a stacked bar.
  */
 const SERIES_COLORS = [
-  '#e7e9ea', // chalk
+  'var(--text)', // chalk on dark, ink on light
   '#1d9bf0', // blue
   '#7cc4f5', // pale blue
   '#4a5560', // slate

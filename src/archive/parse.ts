@@ -8,6 +8,8 @@
 import { parseArchiveFile, parseManifest, type ArchiveManifest } from './read.ts'
 import { normalizeTweets } from './normalize.ts'
 import { buildThreads } from './threads.ts'
+import { splitPart } from './dm-guard.ts'
+import { ArchiveError } from './errors.ts'
 import type { ArchiveSource } from './source.ts'
 import type { ParsedArchive, Tweet } from './types.ts'
 
@@ -30,6 +32,31 @@ const HISTORICAL_FILES = [
 
 const decoder = new TextDecoder()
 
+/** Every file holding `base`, in order: tweets.js, tweets-part1.js, ... */
+function partsOf(present: Iterable<string>, base: string): string[] {
+  return [...present]
+    .filter((name) => splitPart(name).base === base)
+    .sort((a, b) => splitPart(a).part - splitPart(b).part)
+}
+
+/** Read one data type across all of its parts. */
+async function readRecords(source: ArchiveSource, present: Set<string>, base: string): Promise<any[]> {
+  const out: any[] = []
+  for (const name of partsOf(present, base)) {
+    // Not push(...records): spreading a large part exceeds the call stack.
+    for (const record of parseArchiveFile<any[]>(await source.readData(name))) out.push(record)
+  }
+  return out
+}
+
+/** How many tweets the manifest says the export holds, or null if it does not say. */
+function declaredTweetCount(manifest: ArchiveManifest): number | null {
+  const files = (manifest.dataTypes?.tweets ?? manifest.dataTypes?.tweet)?.files
+  if (!files?.length) return null
+  const total = files.reduce((sum, f) => sum + Number(f.count), 0)
+  return Number.isFinite(total) ? total : null
+}
+
 export async function parseArchive(
   source: ArchiveSource,
   onProgress: ProgressFn = () => {},
@@ -51,8 +78,8 @@ export async function parseArchive(
   const accountId = manifest.userInfo.accountId
 
   // Which tweets file: current archives use tweets.js, older ones tweet.js.
-  const tweetsFile = present.has('tweets.js') ? 'tweets.js'
-    : present.has('tweet.js') ? 'tweet.js' : null
+  const tweetsFile = partsOf(present, 'tweets.js').length ? 'tweets.js'
+    : partsOf(present, 'tweet.js').length ? 'tweet.js' : null
   if (!tweetsFile) {
     throw new ArchiveError(
       'This archive contains no tweets file.',
@@ -81,11 +108,11 @@ export async function parseArchive(
   // Absent from every archive surveyed so far. The path is written defensively
   // and reports itself as unverified when it fires.
   let noteTexts: Map<string, string> | undefined
-  if (present.has('note-tweet.js')) {
+  if (partsOf(present, 'note-tweet.js').length) {
     unverified.add('note-tweet stitching')
     noteTexts = new Map()
     try {
-      const notes = parseArchiveFile<any[]>(await source.readData('note-tweet.js'))
+      const notes = await readRecords(source, present, 'note-tweet.js')
       for (const n of notes) {
         const note = n.noteTweet ?? n
         const id = note.noteTweetId ?? note.tweetId
@@ -99,8 +126,8 @@ export async function parseArchive(
 
   // --- tweets ---------------------------------------------------------------
   report({ phase: 'parsing', message: 'Parsing tweets', media: mediaFiles.length })
-  const bytes = await source.readData(tweetsFile)
-  const raw = parseArchiveFile<any[]>(bytes)
+  const raw = await readRecords(source, present, tweetsFile)
+  const declared = declaredTweetCount(manifest)
 
   report({
     phase: 'normalizing', message: 'Normalizing', tweets: raw.length,
@@ -113,9 +140,9 @@ export async function parseArchive(
 
   // --- deleted tweets -------------------------------------------------------
   let all: Tweet[] = tweets
-  if (present.has('deleted-tweets.js')) {
+  if (partsOf(present, 'deleted-tweets.js').length) {
     try {
-      const deletedRaw = parseArchiveFile<any[]>(await source.readData('deleted-tweets.js'))
+      const deletedRaw = await readRecords(source, present, 'deleted-tweets.js')
       const { tweets: deleted } = normalizeTweets(deletedRaw, {
         accountId, filesById, deleted: true,
       })
@@ -151,6 +178,7 @@ export async function parseArchive(
       accountId,
       generatedAt: manifest.archiveInfo.generationDate,
       tweetCount: all.length,
+      missingTweets: declared === null ? 0 : Math.max(0, declared - raw.length),
       mediaCount: mediaFiles.length,
       firstAt: hasTimes ? firstAt : 0,
       lastAt: hasTimes ? lastAt : 0,
@@ -167,16 +195,6 @@ export async function parseArchive(
     media: mediaFiles.length, fraction: 1,
   })
   return parsed
-}
-
-/** An error with a next step, not just a cause. */
-export class ArchiveError extends Error {
-  readonly nextStep: string
-  constructor(message: string, nextStep: string) {
-    super(message)
-    this.name = 'ArchiveError'
-    this.nextStep = nextStep
-  }
 }
 
 export { decoder }

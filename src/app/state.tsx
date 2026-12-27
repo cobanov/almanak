@@ -11,11 +11,10 @@ import * as Comlink from 'comlink'
 import { MemoryStore } from '../store/MemoryStore.ts'
 import { MediaLoader } from '../media/loader.ts'
 import { DirectorySource, ZipSource, BundledSource, demoBaseUrl, type ArchiveSource } from '../archive/source.ts'
-import { ArchiveError } from '../archive/parse.ts'
+import { describeError, type ReadableError } from '../archive/errors.ts'
 import type { Progress } from '../archive/parse.ts'
-import type { ParsedArchive } from '../archive/types.ts'
 import type { ParseApi, SourceSpec } from '../worker/parse.worker.ts'
-import { saveArchive, type StoredArchive } from './persist.ts'
+import { saveArchive, wipeEverything, type StoredArchive, type WipeReport } from './persist.ts'
 
 interface OpenArchive {
   store: MemoryStore
@@ -26,11 +25,14 @@ interface OpenArchive {
 interface AppState {
   archive: OpenArchive | null
   progress: Progress | null
-  error: { message: string; nextStep: string } | null
+  error: ReadableError | null
+  /** What the last "Delete everything" cleared, until another archive opens. */
+  wiped: WipeReport | null
   openDirectory(handle: FileSystemDirectoryHandle, label: string): Promise<void>
   openZip(file: File): Promise<void>
   openDemo(): Promise<void>
-  close(): void
+  /** Delete everything stored on this device, and close the archive. */
+  wipe(): Promise<void>
   clearError(): void
 }
 
@@ -59,16 +61,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [archive, setArchive] = useState<OpenArchive | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState<AppState['error']>(null)
+  const [wiped, setWiped] = useState<WipeReport | null>(null)
 
-  const run = useCallback(async (spec: SourceSpec, source: ArchiveSource) => {
+  // The source is opened in here, not by the caller, so that a file which is
+  // not a ZIP at all reaches the same error box as one that will not parse.
+  const run = useCallback(async (spec: SourceSpec, open: () => ArchiveSource | Promise<ArchiveSource>) => {
     setError(null)
+    setWiped(null)
     setProgress({ phase: 'reading', message: 'Opening', tweets: 0, media: 0, fraction: null })
 
     let worker: Worker | null = null
     try {
+      const source = await open()
       worker = new Worker(new URL('../worker/parse.worker.ts', import.meta.url), { type: 'module' })
       const api = Comlink.wrap<ParseApi>(worker)
-      const parsed = (await api.parse(spec, Comlink.proxy(setProgress))) as ParsedArchive
+      const result = await api.parse(spec, Comlink.proxy(setProgress))
+      if (!result.ok) { setError(result.error); return }
+      const { parsed } = result
 
       archive?.media.dispose()
       setArchive({
@@ -87,15 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       void saveArchive(entry)
     } catch (cause) {
-      const e = cause as Error
-      setError(
-        e instanceof ArchiveError
-          ? { message: e.message, nextStep: e.nextStep }
-          : {
-              message: e?.message ?? 'The archive could not be read.',
-              nextStep: 'Check that this is an unmodified X export, then try again.',
-            },
-      )
+      setError(describeError(cause))
     } finally {
       worker?.terminate()
       setProgress(null)
@@ -107,19 +108,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     progress,
     error,
     clearError: () => setError(null),
-    close: () => { archive?.media.dispose(); setArchive(null) },
-    openDirectory: (handle, label) =>
-      run({ kind: 'directory', handle, label }, new DirectorySource(handle, label)),
-    openZip: async (file) => {
-      const source = await ZipSource.open(file)
-      return run({ kind: 'zip', file }, source)
+    wiped,
+    wipe: async () => {
+      // The report outlives the settings screen: closing the archive leaves
+      // that screen, so the import screen is where it has to be shown.
+      setWiped(await wipeEverything())
+      archive?.media.dispose()
+      setArchive(null)
     },
+    openDirectory: (handle, label) =>
+      run({ kind: 'directory', handle, label }, () => new DirectorySource(handle, label)),
+    openZip: (file) => run({ kind: 'zip', file }, () => ZipSource.open(file)),
     openDemo: () => {
       // Absolute, because the worker resolves relative URLs against itself.
       const base = demoBaseUrl()
-      return run({ kind: 'bundled', base }, new BundledSource(base))
+      return run({ kind: 'bundled', base }, () => new BundledSource(base))
     },
-  }), [archive, progress, error, run])
+  }), [archive, progress, error, wiped, run])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

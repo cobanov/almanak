@@ -21,6 +21,8 @@ const DM_PATHS = [
   'data/direct-message-group-headers.js',
   'data/direct_messages_media/1-2.jpg',
   'data/direct_messages_group_media/1-2.jpg',
+  'data/direct-messages-part1.js',
+  'data/direct-messages-group-part2.js',
   'data/DIRECT-MESSAGES.js',
   'data/Direct_Messages_Media/x.png',
 ]
@@ -49,6 +51,15 @@ describe('assertReadableDataFile', () => {
     // A file X invents tomorrow is refused because nobody allowed it, not
     // because it happened to be named after messages.
     for (const p of ['data/some-new-thing.js', 'data/passwords.js', 'data/../secrets.js']) {
+      expect(() => assertReadableDataFile(p)).toThrow(ForbiddenPathError)
+    }
+  })
+
+  it('permits the later parts of a file X splits, and of no other', () => {
+    for (const p of ['data/tweets-part1.js', 'data/tweets-part12.js', 'data/deleted-tweets-part1.js']) {
+      expect(() => assertReadableDataFile(p)).not.toThrow()
+    }
+    for (const p of ['data/manifest-part1.js', 'data/passwords-part1.js', 'data/tweets-part.js', 'data/tweets-partx.js']) {
       expect(() => assertReadableDataFile(p)).toThrow(ForbiddenPathError)
     }
   })

@@ -93,6 +93,8 @@ export interface ArchiveMeta {
   accountId: string
   generatedAt: string
   tweetCount: number
+  /** Tweets the manifest lists that no file held. Zero when nothing is missing. */
+  missingTweets: number
   mediaCount: number
   firstAt: number
   lastAt: number

@@ -83,6 +83,35 @@ describe('entity offsets', () => {
   })
 })
 
+describe('escaped text', () => {
+  const linked = (full_text: string, indices: string[]) => record({
+    full_text,
+    entities: {
+      hashtags: [], symbols: [], user_mentions: [],
+      urls: [{ url: 'https://t.co/abc', expanded_url: 'https://example.com', display_url: 'example.com', indices }],
+    },
+  })
+
+  it('stores what was written, not the HTML escapes X stores', () => {
+    const { tweets } = run([record({ full_text: 'R&amp;D &lt;3 &amp;lt;' })])
+    expect(tweets[0].text).toBe('R&D <3 &lt;')
+  })
+
+  it('does not index the escapes as words', () => {
+    const { tweets } = run([record({ full_text: 'salt &amp; pepper' })])
+    expect(tweets[0].normalized).not.toContain('amp')
+  })
+
+  it('lands on the entity whether offsets count the escaped or the written text', () => {
+    const stored = '🎉 a &amp; b https://t.co/abc'
+    const escaped = run([linked(stored, ['12', '28'])]).tweets[0]
+    const written = run([linked(stored, ['8', '24'])]).tweets[0]
+    for (const t of [escaped, written]) {
+      expect(t.text.slice(t.entities[0].start!, t.entities[0].end!)).toBe('https://t.co/abc')
+    }
+  })
+})
+
 describe('edit groups', () => {
   it('collapses revisions to the newest and counts them', () => {
     // An edited tweet is stored once per revision. Keeping all three would
