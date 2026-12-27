@@ -9,12 +9,13 @@
  */
 
 import { useState, useCallback, useMemo, useEffect } from 'react'
+import { isoDay } from '../store/calendar.ts'
 import type { Era } from './eras.ts'
 
 interface Overrides {
-  /** Era start time -> label the reader typed. */
+  /** Era start day -> label the reader typed. */
   renamed: Record<string, string>
-  /** Era start times the reader hid. */
+  /** Era start days the reader hid. */
   hidden: string[]
 }
 
@@ -24,12 +25,19 @@ function keyFor(archiveId: string) {
   return `eras:${archiveId}`
 }
 
+/** Edits used to be keyed by the start in UTC milliseconds. */
+const currentKey = (key: string) =>
+  (/^\d+$/.test(key) ? new Date(Number(key)).toISOString().slice(0, 10) : key)
+
 function read(archiveId: string): Overrides {
   try {
     const raw = localStorage.getItem(keyFor(archiveId))
     if (!raw) return EMPTY
     const parsed = JSON.parse(raw) as Partial<Overrides>
-    return { renamed: parsed.renamed ?? {}, hidden: parsed.hidden ?? [] }
+    return {
+      renamed: Object.fromEntries(Object.entries(parsed.renamed ?? {}).map(([k, v]) => [currentKey(k), v])),
+      hidden: (parsed.hidden ?? []).map(currentKey),
+    }
   } catch {
     return EMPTY // private mode, or corrupt entry. Generated labels still work.
   }
@@ -55,9 +63,9 @@ export function useEraLabels(archiveId: string, generated: Era[]) {
   const eras = useMemo(() => {
     const hidden = new Set(overrides.hidden)
     return generated
-      .filter((era) => !hidden.has(String(era.from)))
+      .filter((era) => !hidden.has(isoDay(era.from)))
       .map((era) => {
-        const custom = overrides.renamed[String(era.from)]
+        const custom = overrides.renamed[isoDay(era.from)]
         return custom ? { ...era, label: custom, edited: true } : { ...era, edited: false }
       })
   }, [generated, overrides])
@@ -65,14 +73,14 @@ export function useEraLabels(archiveId: string, generated: Era[]) {
   const rename = useCallback((from: number, label: string) => {
     const renamed = { ...overrides.renamed }
     const trimmed = label.trim()
-    if (trimmed) renamed[String(from)] = trimmed
-    else delete renamed[String(from)] // cleared: fall back to the generated label
+    if (trimmed) renamed[isoDay(from)] = trimmed
+    else delete renamed[isoDay(from)] // cleared: fall back to the generated label
     persist({ ...overrides, renamed })
   }, [overrides, persist])
 
   const hide = useCallback((from: number) => {
-    if (overrides.hidden.includes(String(from))) return
-    persist({ ...overrides, hidden: [...overrides.hidden, String(from)] })
+    if (overrides.hidden.includes(isoDay(from))) return
+    persist({ ...overrides, hidden: [...overrides.hidden, isoDay(from)] })
   }, [overrides, persist])
 
   const reset = useCallback(() => persist(EMPTY), [persist])

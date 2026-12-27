@@ -68,9 +68,9 @@ export function Import() {
           {/* Real counters, not a fake bar: these are things actually found. */}
           <dl className="grid grid-cols-2 gap-y-2 text-sm">
             <dt className="text-[var(--text-dim)]">Tweets</dt>
-            <dd data-numeric className="text-right">{progress.tweets.toLocaleString()}</dd>
+            <dd data-numeric className="text-right">{progress.tweets.toLocaleString('en')}</dd>
             <dt className="text-[var(--text-dim)]">Media files</dt>
-            <dd data-numeric className="text-right">{progress.media.toLocaleString()}</dd>
+            <dd data-numeric className="text-right">{progress.media.toLocaleString('en')}</dd>
           </dl>
         </div>
       </div>
@@ -168,7 +168,7 @@ export function Import() {
                 <li key={entry.id} className="flex items-center gap-3 py-2.5">
                   <span className="flex-1 text-sm">@{entry.handle}</span>
                   <span data-numeric className="text-xs text-[var(--text-dim)]">
-                    {entry.tweetCount.toLocaleString()} tweets
+                    {entry.tweetCount.toLocaleString('en')} tweets
                   </span>
                   {entry.dirHandle && <Button onClick={() => void reopen(entry)}>Open</Button>}
                   <Button

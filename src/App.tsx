@@ -13,6 +13,7 @@ import { Num } from './ui/primitives.tsx'
 import { Shortcuts } from './ui/Shortcuts.tsx'
 import { takeHandoff } from './app/handoff.ts'
 import { DemoBanner } from './ui/DemoBanner.tsx'
+import { TweetLightbox } from './ui/Lightbox.tsx'
 
 const LABELS: Record<Route, string> = {
   import: 'Import', timeline: 'Timeline', today: 'On this day', tweets: 'Tweets', threads: 'Threads',
@@ -99,17 +100,19 @@ function Chrome() {
 
   return (
     <div className="h-full flex flex-col">
-      <header className="flex items-center gap-1 px-3 h-11 border-b border-[var(--edge)] bg-[var(--surface)] shrink-0">
-        <button onClick={() => navigate('import')} className="display text-sm mr-3 hover:text-[var(--accent)]">
+      <header className="flex flex-wrap sm:flex-nowrap items-center gap-x-1 px-3 sm:h-11 border-b border-[var(--edge)] bg-[var(--surface)] shrink-0">
+        <button onClick={() => navigate('import')} className="display text-sm mr-3 h-10 sm:h-auto hover:text-[var(--accent)]">
           almanak
         </button>
-        <nav className="flex gap-0.5 overflow-x-auto">
+        {/* A row of its own on a phone. Beside the name, half the views were
+            scrolled out of sight with nothing to say they were there. */}
+        <nav className="order-last sm:order-none w-full sm:w-auto pb-1.5 sm:pb-0 flex justify-between sm:justify-start gap-0.5 overflow-x-auto">
           {ROUTES.filter((r) => r !== 'settings').map((r) => (
             <button
               key={r}
               onClick={() => navigate(r)}
               aria-current={route === r ? 'page' : undefined}
-              className={`px-2.5 py-1 text-sm rounded-sm transition-colors whitespace-nowrap ${
+              className={`px-1.5 sm:px-2.5 py-1 text-xs sm:text-sm rounded-sm transition-colors whitespace-nowrap ${
                 route === r ? 'text-[var(--accent)] bg-[var(--surface-lit)]'
                             : 'text-[var(--text-dim)] hover:text-[var(--text)]'
               }`}
@@ -119,13 +122,13 @@ function Chrome() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-xs text-[var(--text-dim)]">
-          <span className="hidden sm:inline">
+          <span>
             @{archive.store.meta.handle} · <Num value={archive.store.meta.tweetCount} />
           </span>
           <button
             onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}
             aria-label="Keyboard shortcuts"
-            className="hover:text-[var(--text)]"
+            className="hidden sm:inline hover:text-[var(--text)]"
           >?</button>
           <button
             onClick={() => navigate('settings')}
@@ -138,6 +141,8 @@ function Chrome() {
       </header>
       <DemoBanner isDemo={archive.source.kind === 'bundled' && !embedded} />
       <main className="flex-1 min-h-0"><View /></main>
+      {/* The gallery has its own viewer, which steps through every picture. */}
+      {route !== 'gallery' && <TweetLightbox />}
       <Shortcuts />
     </div>
   )

@@ -1,7 +1,6 @@
 import { emptyFilters, type Filters, type SortOrder } from './TweetStore.ts'
 import type { TweetKind } from '../archive/types.ts'
-
-const DAY_MS = 86_400_000
+import { parseIsoDay } from './calendar.ts'
 
 /** URL params to Filters. The URL is the source of truth, not component state. */
 export function filtersFromParams(params: URLSearchParams): Filters {
@@ -9,11 +8,13 @@ export function filtersFromParams(params: URLSearchParams): Filters {
   f.query = params.get('q') ?? ''
   const kinds = params.get('kind')
   if (kinds) f.kinds = new Set(kinds.split(',') as TweetKind[])
-  const from = params.get('from'), to = params.get('to')
-  if (from) f.from = Date.parse(from)
+  f.useUtc = params.get('tz') === 'utc'
+  const from = parseIsoDay(params.get('from') ?? '', 0, f.useUtc)
+  const to = parseIsoDay(params.get('to') ?? '', 1, f.useUtc)
+  if (from) f.from = from
   // The bound is inclusive and a date names a whole day, so it ends at the
   // day's last millisecond. Midnight would drop everything posted that day.
-  if (to) f.to = Date.parse(to) + DAY_MS - 1
+  if (to) f.to = to - 1
   const media = params.get('media')
   if (media === 'yes') f.hasMedia = true
   if (media === 'no') f.hasMedia = false
@@ -32,7 +33,6 @@ export function filtersFromParams(params: URLSearchParams): Filters {
     f.hourFrom = Number(a)
     f.hourTo = b === undefined ? Number(a) : Number(b)
   }
-  f.useUtc = params.get('tz') === 'utc'
   f.sort = (params.get('sort') as SortOrder) ?? 'newest'
   return f
 }

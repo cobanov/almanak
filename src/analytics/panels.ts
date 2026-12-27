@@ -7,7 +7,9 @@
  */
 
 import type { Tweet } from '../archive/types.ts'
-import { tokenize, tokenizeWithSurface, STOPWORDS } from '../archive/turkish.ts'
+import { tokenize } from '../archive/turkish.ts'
+import { dayNumber, yearOf } from '../store/calendar.ts'
+import { TermIndex, type Term } from './terms.ts'
 
 export interface Counted { total: number }
 
@@ -58,14 +60,20 @@ export function clientsOverTime(tweets: Tweet[], maxClients = 6): ClientSeries {
   const totals = new Map<string, number>()
 
   for (const t of tweets) {
-    const y = new Date(t.at).getUTCFullYear()
+    const y = yearOf(t.at)
     let row = byYear.get(y)
     if (!row) byYear.set(y, (row = new Map()))
     row.set(t.client, (row.get(t.client) ?? 0) + 1)
     totals.set(t.client, (totals.get(t.client) ?? 0) + 1)
   }
 
-  const top = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, maxClients).map(([c]) => c)
+  // An app that never reached one per cent of a year would sit in the legend
+  // with no bar anyone could find. It counts as "other".
+  const sums = new Map([...byYear].map(([y, row]) => [y, [...row.values()].reduce((a, b) => a + b, 0)]))
+  const visible = (client: string) =>
+    [...byYear].some(([y, row]) => (row.get(client) ?? 0) / sums.get(y)! >= 0.01)
+  const top = [...totals.entries()].filter(([c]) => visible(c))
+    .sort((a, b) => b[1] - a[1]).slice(0, maxClients).map(([c]) => c)
   const clients = totals.size > top.length ? [...top, 'other'] : top
   const years = [...byYear.keys()].sort((a, b) => a - b)
 
@@ -86,83 +94,31 @@ export function clientsOverTime(tweets: Tweet[], maxClients = 6): ClientSeries {
 
 // --- vocabulary drift -------------------------------------------------------
 
-export interface YearTerms { year: number; terms: { term: string; score: number; count: number }[]; total: number }
+export interface YearTerms { year: number; terms: Term[]; total: number }
 
-/**
- * Terms distinctive to each year, by TF-IDF against the whole corpus.
- *
- * On Turkish this is weaker than the English equivalent even after stemming,
- * because proper morphological analysis is beyond what belongs here. Treat the
- * output as a hint, which is why the UI labels it inferred.
- */
-export function vocabularyDrift(tweets: Tweet[], perYear = 8, extraStopwords = new Set<string>()): YearTerms[] {
-  const docFreq = new Map<string, number>()
-  const byYear = new Map<number, Map<string, number>>()
-  const yearCounts = new Map<number, number>()
-  // Stems are for matching; readers get the word people actually wrote.
-  const surfaces = new Map<string, Map<string, number>>()
-
-  for (const t of tweets) {
-    if (t.kind === 'retweet') continue // not the author's words
-    const y = new Date(t.at).getUTCFullYear()
-    yearCounts.set(y, (yearCounts.get(y) ?? 0) + 1)
-    let row = byYear.get(y)
-    if (!row) byYear.set(y, (row = new Map()))
-
-    const seen = new Set<string>()
-    for (const { stem, surface } of tokenizeWithSurface(t.text)) {
-      if (stem.length <= 2 || STOPWORDS.has(stem) || extraStopwords.has(stem)) continue
-      let forms = surfaces.get(stem)
-      if (!forms) surfaces.set(stem, (forms = new Map()))
-      forms.set(surface, (forms.get(surface) ?? 0) + 1)
-      seen.add(stem)
-    }
-    for (const term of seen) {
-      docFreq.set(term, (docFreq.get(term) ?? 0) + 1)
-      row.set(term, (row.get(term) ?? 0) + 1)
-    }
-  }
-
-  /** The commonest spelling of a stem, for display. */
-  const display = (stem: string): string => {
-    const forms = surfaces.get(stem)
-    if (!forms) return stem
-    let best = stem, bestN = -1
-    for (const [form, n] of forms) if (n > bestN) { best = form; bestN = n }
-    return best
-  }
-
-  const total = Math.max(1, tweets.length)
-  return [...byYear.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([year, row]) => {
-      const yearTotal = yearCounts.get(year) ?? 1
-      const terms = [...row.entries()]
-        .filter(([, n]) => n >= Math.max(3, yearTotal * 0.004))
-        .map(([term, n]) => ({
-          term: display(term), count: n,
-          score: (n / yearTotal) * Math.log(total / (docFreq.get(term) ?? 1)),
-        }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, perYear)
-      return { year, terms, total: yearTotal }
-    })
+/** Words each year used more than the others did. See terms.ts. */
+export function vocabularyDrift(tweets: Tweet[], perYear = 8): YearTerms[] {
+  const index = new TermIndex(tweets)
+  const years = [...new Set(tweets.map((t) => yearOf(t.at)))].sort((a, b) => a - b)
+  return years.map((year) => ({ year, ...index.distinctive((t) => yearOf(t.at) === year, perYear) }))
 }
 
 // --- your orbit -------------------------------------------------------------
 
 export interface OrbitEntry { handle: string; total: number; byYear: Map<number, number> }
 
-export function orbit(tweets: Tweet[], top = 20): { entries: OrbitEntry[]; years: number[]; total: number } {
+/** `self` is left out: a thread is addressed to its own author at every step. */
+export function orbit(tweets: Tweet[], self = '', top = 20): { entries: OrbitEntry[]; years: number[]; total: number } {
   const map = new Map<string, OrbitEntry>()
   const years = new Set<number>()
 
   for (const t of tweets) {
-    const y = new Date(t.at).getUTCFullYear()
+    const y = yearOf(t.at)
     years.add(y)
     const mentioned = new Set(
       t.entities.filter((e) => e.kind === 'mention').map((e) => e.target.toLowerCase()),
     )
+    mentioned.delete(self.toLowerCase())
     for (const handle of mentioned) {
       let entry = map.get(handle)
       if (!entry) map.set(handle, (entry = { handle, total: 0, byYear: new Map() }))
@@ -185,7 +141,7 @@ export interface RatioYear { year: number; total: number; post: number; reply: n
 export function replyRatio(tweets: Tweet[]): RatioYear[] {
   const map = new Map<number, RatioYear>()
   for (const t of tweets) {
-    const year = new Date(t.at).getUTCFullYear()
+    const year = yearOf(t.at)
     let row = map.get(year)
     if (!row) map.set(year, (row = { year, total: 0, post: 0, reply: 0, thread: 0, quote: 0, retweet: 0 }))
     row.total++
@@ -215,17 +171,12 @@ export function gaps(tweets: Tweet[], top = 10): { gaps: Gap[]; streaks: Streak[
   }
 
   // Longest runs of consecutive days with at least one tweet.
-  const dayKeys = [...new Set(sorted.map((t) => Math.floor(t.at / 86_400_000)))].sort((a, b) => a - b)
   const streaks: Streak[] = []
-  let start = dayKeys[0], prev = dayKeys[0]
-  for (let i = 1; i <= dayKeys.length; i++) {
-    if (i === dayKeys.length || dayKeys[i] !== prev + 1) {
-      streaks.push({
-        from: start * 86_400_000, to: prev * 86_400_000, days: prev - start + 1,
-      })
-      start = dayKeys[i]
-    }
-    prev = dayKeys[i]
+  for (const { at } of sorted) {
+    const run = streaks[streaks.length - 1]
+    const step = run ? dayNumber(at) - dayNumber(run.to) : Infinity
+    if (step > 1) streaks.push({ from: at, to: at, days: 1 })
+    else { run.to = at; run.days += step }
   }
 
   return {
@@ -256,11 +207,11 @@ export function nocturnal(tweets: Tweet[], useUtc: boolean): Nocturnal[] {
 // --- firsts -----------------------------------------------------------------
 
 export function firstUse(tweets: Tweet[], term: string): Tweet | null {
-  const needle = tokenize(term)[0]
+  const needle = tokenize(term).join(' ')
   if (!needle) return null
   let best: Tweet | null = null
   for (const t of tweets) {
-    if (!t.normalized.includes(needle)) continue
+    if (t.kind === 'retweet' || !` ${t.normalized} `.includes(` ${needle} `)) continue
     if (!best || t.at < best.at) best = t
   }
   return best

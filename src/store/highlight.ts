@@ -34,7 +34,7 @@ export function matchRanges(text: string, query: string): Range[] {
   if (terms.length) {
     for (const m of text.matchAll(/[\p{L}\p{N}_]+/gu)) {
       const s = stem(m[0])
-      if (terms.some((term) => s.includes(term))) found.push([m.index, m.index + m[0].length])
+      if (terms.some((term) => s.startsWith(term))) found.push([m.index, m.index + m[0].length])
     }
   }
 

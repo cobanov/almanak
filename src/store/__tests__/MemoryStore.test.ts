@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { MemoryStore, parseQuery, bucketStart } from '../MemoryStore.ts'
+import { MemoryStore, parseQuery } from '../MemoryStore.ts'
 import { emptyFilters } from '../TweetStore.ts'
 import { normalizeForSearch } from '../../archive/turkish.ts'
 import type { Tweet, ParsedArchive } from '../../archive/types.ts'
@@ -57,19 +57,6 @@ describe('parseQuery', () => {
   })
 })
 
-describe('bucketStart', () => {
-  const at = Date.UTC(2023, 4, 17, 13, 45)
-  it('snaps to the start of each granularity, in UTC', () => {
-    expect(bucketStart(at, 'year')).toBe(Date.UTC(2023, 0, 1))
-    expect(bucketStart(at, 'month')).toBe(Date.UTC(2023, 4, 1))
-    expect(bucketStart(at, 'day')).toBe(Date.UTC(2023, 4, 17))
-  })
-  it('starts weeks on Monday', () => {
-    // 17 May 2023 was a Wednesday.
-    expect(new Date(bucketStart(at, 'week')).getUTCDay()).toBe(1)
-  })
-})
-
 describe('search', () => {
   const s = store([
     tweet({ id: 'a', text: 'yeni modelini denedim' }),
@@ -85,6 +72,11 @@ describe('search', () => {
   it('matches across the dotted and dotless i', () => {
     const hits = s.query({ ...emptyFilters(), query: 'ışık' })
     expect(hits.map((t) => t.id)).toContain('b')
+  })
+
+  it('matches from the start of a word, not inside one', () => {
+    const t = store([tweet({ id: 'in', text: 'learning html' }), tweet({ id: 'on', text: 'ml, mostly' })])
+    expect(t.query({ ...emptyFilters(), query: 'ml' }).map((x) => x.id)).toEqual(['on'])
   })
 
   it('excludes with a leading minus', () => {

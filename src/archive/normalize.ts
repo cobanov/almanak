@@ -6,6 +6,7 @@
  */
 
 import type { Tweet, Entity, MediaItem, TweetKind } from './types.ts'
+import { bodyRange, plainText } from './segments.ts'
 import { normalizeForSearch } from './turkish.ts'
 
 type Raw = Record<string, any>
@@ -26,7 +27,10 @@ export function parseCreatedAt(value: string): number {
 
 /** `<a href="...">Twitter for iPhone</a>` — the label is what matters. */
 export function parseClient(source: string): string {
-  return source.replace(/<[^>]*>/g, '').trim() || 'unknown'
+  const label = source.replace(/<[^>]*>/g, '').trim()
+  // X renames an app that has since been deleted to "erased28120480_hRms5J…".
+  if (/^erased\d+_/.test(label)) return 'deleted app'
+  return label || 'unknown'
 }
 
 const ESCAPES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
@@ -48,13 +52,15 @@ export function unescapeText(text: string): string {
  * for any tweet containing an emoji before a mention. This converts once, at
  * parse time, so nothing downstream has to remember.
  *
- * `pattern` marks the runs that shrink to one character in the text we keep,
- * so offsets counted against the escaped original still land correctly.
+ * They also count the text as X stores it, with `&` written as `&amp;`. In the
+ * reference archive all 12 entities that follow an escape land that way, and
+ * none do when counted against the unescaped text. So an escape advances five
+ * places in the input and one in the text we keep.
  */
-function codepointToUtf16(text: string, pattern = /[^]/gu): (index: number) => number {
+function storedToUtf16(stored: string): (index: number) => number {
   const map: number[] = []
   let utf16 = 0
-  for (const [run] of text.matchAll(pattern)) {
+  for (const [run] of stored.matchAll(/&(?:amp|lt|gt);|[^]/gu)) {
     const kept = ESCAPES[run] ?? run
     for (const _ of run) map.push(utf16)
     utf16 += kept.length
@@ -63,39 +69,27 @@ function codepointToUtf16(text: string, pattern = /[^]/gu): (index: number) => n
   return (i) => (i >= 0 && i < map.length ? map[i] : utf16)
 }
 
-const ESCAPED_RUNS = /&(?:amp|lt|gt);|[^]/gu
-
-/**
- * `stored` is the text as X wrote it, `text` the unescaped form we keep.
- *
- * Whether X counts offsets against the escaped or the unescaped form is not
- * documented, and no surveyed tweet settles it. So neither is assumed: both
- * readings are tried and the one that lands on the entity's own text wins.
- */
-function readEntities(raw: Raw, stored: string, text: string): Entity[] {
-  const readings = stored === text
-    ? [codepointToUtf16(text)]
-    : [codepointToUtf16(stored, ESCAPED_RUNS), codepointToUtf16(text)]
+/** `stored` is the text as X wrote it, before unescaping. */
+function readEntities(raw: Raw, stored: string): Entity[] {
+  const convert = storedToUtf16(stored)
   const out: Entity[] = []
-  const at = (indices: unknown, expected: string): [number | null, number | null] => {
+  const at = (indices: unknown): [number | null, number | null] => {
     if (!Array.isArray(indices) || indices.length < 2) return [null, null]
     const a = Number(indices[0]), b = Number(indices[1])
     if (!Number.isFinite(a) || !Number.isFinite(b)) return [null, null]
-    const want = expected.toLowerCase()
-    const convert = readings.find((r) => text.slice(r(a), r(b)).toLowerCase() === want) ?? readings[0]
     return [convert(a), convert(b)]
   }
 
   for (const m of raw.entities?.user_mentions ?? []) {
-    const [start, end] = at(m.indices, `@${m.screen_name}`)
+    const [start, end] = at(m.indices)
     out.push({ kind: 'mention', text: m.screen_name, target: m.screen_name, start, end })
   }
   for (const h of raw.entities?.hashtags ?? []) {
-    const [start, end] = at(h.indices, `#${h.text}`)
+    const [start, end] = at(h.indices)
     out.push({ kind: 'hashtag', text: h.text, target: h.text, start, end })
   }
   for (const u of raw.entities?.urls ?? []) {
-    const [start, end] = at(u.indices, String(u.url ?? ''))
+    const [start, end] = at(u.indices)
     out.push({ kind: 'url', text: u.display_url ?? u.expanded_url ?? u.url, target: u.expanded_url ?? u.url, start, end })
   }
   return out
@@ -132,6 +126,22 @@ function readMedia(raw: Raw, tweetId: string, filesById: Map<string, string[]>):
       present: file !== '',
     }
   })
+}
+
+/**
+ * A long post, of which the export holds only the opening.
+ *
+ * X writes these as the first 280 characters or so and an ellipsis, and sets
+ * no flag: `truncated` is false on every one. The reference archive has 300
+ * ending this way within a few characters of the limit, and a handful of
+ * shorter ones where the ellipsis is the author's own.
+ */
+const LONG_POST_CUT = 255
+
+function isCutShort(tweet: Pick<Tweet, 'text' | 'kind' | 'entities' | 'media'>): boolean {
+  const [start, end] = bodyRange(tweet)
+  const body = tweet.text.slice(start, end)
+  return body.endsWith('…') && [...body].length >= LONG_POST_CUT
 }
 
 /** A retweet is only identifiable by its text prefix. There is no flag. */
@@ -239,19 +249,23 @@ export function normalizeTweets(records: Raw[], options: NormalizeOptions): Norm
     const media = readMedia(raw, raw.id_str, filesById)
     if (media.some((m) => !m.present)) unverified.add('missing media file')
 
+    const entities = readEntities(raw, stored)
+    const shape = { text, kind, entities, media }
+
     return {
       id: raw.id_str,
       aliases,
       at: parseCreatedAt(raw.created_at),
       text,
-      normalized: normalizeForSearch(text),
+      // A link is indexed by where it goes: t.co codes are noise that matches.
+      normalized: normalizeForSearch(plainText({ ...shape, kind: 'post' })),
       kind,
       lang: raw.lang ?? 'und',
       langIsPlaceholder: LANG_PLACEHOLDERS.has(raw.lang ?? 'und'),
       client: parseClient(raw.source ?? ''),
       likes: Number(raw.favorite_count) || 0,
       retweets: Number(raw.retweet_count) || 0,
-      entities: readEntities(raw, stored, text),
+      entities,
       media,
       replyTo: raw.in_reply_to_screen_name ?? null,
       replyToId,
@@ -261,7 +275,9 @@ export function normalizeTweets(records: Raw[], options: NormalizeOptions): Norm
       retweetOf: rtOf,
       quoteOf: quote,
       // Retweets are stored cut off mid-word and cannot be recovered.
-      truncated: Boolean(raw.truncated) || (rtOf !== null && text.trimEnd().endsWith('…')),
+      truncated: Boolean(raw.truncated)
+        || (rtOf !== null && text.trimEnd().endsWith('…'))
+        || (rtOf === null && !stitched && isCutShort(shape)),
       deleted,
       revisions,
     }

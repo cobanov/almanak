@@ -7,7 +7,8 @@
  */
 
 import type { Tweet } from '../archive/types.ts'
-import { linkSpans, statusUrl } from '../archive/segments.ts'
+import { bodyRange, linkSpans, repliedTo, statusUrl } from '../archive/segments.ts'
+import { formatDay } from '../store/calendar.ts'
 
 export interface PageOptions {
   title: string
@@ -18,8 +19,6 @@ export interface PageOptions {
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ENTITIES[c])
-
-const dateFmt = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#fff;--text:#0f1419;--dim:#536471;--accent:#1a8cd8;--edge:#eff3f4}
@@ -34,15 +33,16 @@ img{display:block;max-width:100%;height:auto;margin-top:12px;border-radius:4px}
 `.trim()
 
 function textHtml(tweet: Tweet): string {
+  const [start, end] = bodyRange(tweet)
   let out = ''
-  let cursor = 0
+  let cursor = start
   for (const span of linkSpans(tweet)) {
     out += escapeHtml(tweet.text.slice(cursor, span.start))
     const label = escapeHtml(span.label ?? tweet.text.slice(span.start, span.end))
     out += span.href ? `<a href="${escapeHtml(span.href)}" rel="noreferrer noopener">${label}</a>` : label
     cursor = span.end
   }
-  return out + escapeHtml(tweet.text.slice(cursor))
+  return out + escapeHtml(tweet.text.slice(cursor, end))
 }
 
 const count = (n: number, one: string) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`
@@ -56,8 +56,8 @@ function tweetHtml(tweet: Tweet, { handle, photos }: PageOptions): string {
 
   const meta = [
     `<a href="${escapeHtml(statusUrl(handle, tweet.id))}" rel="noreferrer noopener"><time datetime="${
-      new Date(tweet.at).toISOString()}">${dateFmt.format(tweet.at)}</time></a>`,
-    tweet.replyTo && tweet.kind === 'reply' ? `replying to @${escapeHtml(tweet.replyTo)}` : '',
+      new Date(tweet.at).toISOString()}">${formatDay(tweet.at)}</time></a>`,
+    tweet.kind === 'reply' ? `replying to ${repliedTo(tweet).map((h) => `@${escapeHtml(h)}`).join(' ')}` : '',
     tweet.likes > 0 ? `♥ ${tweet.likes.toLocaleString('en')}` : '',
     tweet.retweets > 0 ? `↻ ${tweet.retweets.toLocaleString('en')}` : '',
     absent > 0 ? `${absent} ${absent === 1 ? 'photo or video' : 'photos or videos'} not included` : '',
