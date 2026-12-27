@@ -10,7 +10,7 @@
 import { useMemo, useState, Fragment } from 'react'
 import { useStore } from '../app/state.tsx'
 import { useNavigate } from '../app/router.ts'
-import { Panel, Caveat, Num, Pct } from '../ui/primitives.tsx'
+import { Panel, Caveat, Pct } from '../ui/primitives.tsx'
 import { isoDay as day } from '../store/calendar.ts'
 import { plainText } from '../archive/segments.ts'
 import {
@@ -70,9 +70,8 @@ export function Analysis() {
 
         <Panel
           title="Rhythm"
-          note={<>Hour of day against day of week, in <button onClick={() => setUtc(!utc)}
-            className="text-[var(--accent)] hover:underline">{card.timezone}</button>. The archive stores UTC;
-            reading it as UTC when you did not live there is how this chart goes wrong everywhere else.</>}
+          note={<>In <button onClick={() => setUtc(!utc)}
+            className="text-[var(--accent)] hover:underline">{card.timezone}</button> time.</>}
           className="md:col-span-2"
         >
           <div>
@@ -110,12 +109,9 @@ export function Analysis() {
               ))}
             </div>
           </div>
-          <p className="text-xs text-[var(--text-dim)] mt-3">
-            Busiest cell holds <Num value={card.peak} /> of <Num value={card.total} /> tweets.
-          </p>
         </Panel>
 
-        <Panel title="Client archaeology" note="Which app you posted from, by year.">
+        <Panel title="Apps you posted from">
           <div className="space-y-2">
             {clients.years.map((year, yi) => (
               <div key={year} className="flex items-center gap-2">
@@ -148,7 +144,7 @@ export function Analysis() {
           </div>
         </Panel>
 
-        <Panel title="Reply ratio" note="Whether you were broadcasting or talking.">
+        <Panel title="Reply ratio">
           <div className="space-y-2">
             {ratios.map((r) => (
               <div key={r.year} className="flex items-center gap-2">
@@ -180,8 +176,7 @@ export function Analysis() {
 
         <Panel
           title="Vocabulary drift"
-          note={<>Words you used more that year than in the others. A rough guess, and rougher in Turkish
-            than in English.</>}
+          note="Words you used more that year than in the others."
           className="md:col-span-2"
         >
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(112px, 1fr))` }}>
@@ -205,7 +200,7 @@ export function Analysis() {
           </div>
         </Panel>
 
-        <Panel title="Your orbit" note="Who you mentioned, and when they came and went.">
+        <Panel title="Your orbit" note="Who you mentioned, by year.">
           <div className="space-y-1">
             {orbits.entries.slice(0, 14).map((entry) => (
               <div key={entry.handle} className="flex items-center gap-2">
@@ -228,10 +223,9 @@ export function Analysis() {
               </div>
             ))}
           </div>
-          <Caveat>Counted from mentions in <Num value={orbits.total} /> tweets. A mention is not a conversation — replies to someone who never appears in your text are not counted here.</Caveat>
         </Panel>
 
-        <Panel title="The gaps" note="Longest silences, and longest daily streaks.">
+        <Panel title="The gaps">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">silences</p>
@@ -264,7 +258,7 @@ export function Analysis() {
           </div>
         </Panel>
 
-        <Panel title="Nocturnal index" note={`Share posted between 00:00 and 06:00, in ${card.timezone}.`}>
+        <Panel title="Nocturnal index" note={`Posted between 00:00 and 06:00, ${card.timezone} time.`}>
           <div className="space-y-1.5">
             {night.map((n) => (
               <div key={n.year} className="flex items-center gap-2">
@@ -317,11 +311,7 @@ export function Analysis() {
             <div><dt className="text-[var(--text-dim)] text-xs">Languages</dt><dd data-numeric>{stats.languages.length}</dd></div>
           </dl>
           <Caveat>
-            Likes and retweets are as of the export date, not live, and{' '}
-            <Num value={stats.engagementZero} /> tweets show zero of both — some genuinely have none,
-            some were never counted. Retweets and long posts are stored cut off and cannot be recovered.{' '}
-            <Num value={stats.placeholderLangs} /> tweets carry a language code that is not a
-            language (<code>qme</code>, <code>zxx</code>) and are excluded from the language count.
+            Likes and retweets are as of the export date. X stores retweets and long posts cut off.
           </Caveat>
         </Panel>
       </div>

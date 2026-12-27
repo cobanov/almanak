@@ -202,10 +202,6 @@ export function Inspector({
                 <dd data-numeric className="text-right">{stats.threads.toLocaleString('en')}</dd>
               </>)}
             </dl>
-            {/* Stated once, here, rather than beside every figure. */}
-            <p className="text-[10px] text-[var(--text-dim)] mt-2 leading-relaxed">
-              Counts are as of the export date, not live.
-            </p>
           </section>
 
           {stats.top && stats.top.likes > 0 && (

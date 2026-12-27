@@ -80,13 +80,7 @@ export function Import() {
   return (
     <div className="h-full overflow-auto">
       <div className="max-w-2xl mx-auto px-6 py-16">
-        <h1 className="display text-3xl mb-3">Your X archive, finally easy to explore</h1>
-        <p className="text-[var(--text-dim)] leading-relaxed mb-10">
-          Drop an X data export and get a searchable record of it: a timeline you
-          can drag through, every photo you posted, and analysis that states its
-          own denominators.
-        </p>
-
+        <h1 className="display text-3xl mb-8">Your X archive, finally easy to explore</h1>
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
@@ -97,7 +91,7 @@ export function Import() {
         >
           <p className="mb-1">Drop your export here</p>
           <p className="text-sm text-[var(--text-dim)] mb-6">
-            The ZIP as it came from X, or the unzipped folder
+            The ZIP from X, or the unzipped folder
           </p>
           <div className="flex gap-2 justify-center flex-wrap">
             {supportsDirectoryPicker && (
@@ -118,9 +112,7 @@ export function Import() {
 
         {/* Said once, plainly, where it matters. */}
         <p className="text-sm text-[var(--text-dim)] mt-6 leading-relaxed">
-          Everything happens in this browser tab. Your archive is never uploaded,
-          and this app makes no network requests. Direct messages are skipped
-          entirely — they are never read, indexed or shown.
+          Nothing is uploaded. Direct messages are never read.
         </p>
 
         {error && (
@@ -154,9 +146,7 @@ export function Import() {
 
         {!supportsDirectoryPicker && (
           <p className="text-sm text-[var(--text-dim)] mt-6 leading-relaxed">
-            This browser cannot open folders directly, so use the ZIP instead.
-            Everything works, but your archive is re-read each session rather
-            than remembered.
+            This browser cannot open folders. Use the ZIP, and pick it again next time.
           </p>
         )}
 

@@ -241,10 +241,9 @@ body::after {
 }
 .lang-toggle:hover { color:var(--light); border-color:var(--dim); }
 /* On a phone the nav keeps GitHub as its mark alone: the label is what does
-   not fit, not the link. Privacy is a scroll away in the footer. */
+   not fit, not the link. */
 @media (max-width:639px){
   .masthead nav { gap:var(--s-4); }
-  .masthead nav a.opt[href^="#"] { display:none }
   .masthead nav a.opt .label { display:none }
 }
 
@@ -264,9 +263,9 @@ body::after {
   .hero-actions { grid-column:9 / span 4; justify-self:start; }
 }
 .hero-actions { display:flex; flex-direction:column; gap:var(--s-3); align-items:stretch; }
-.actions-row { display:flex; gap:var(--gap-inline); flex-wrap:wrap; }
+.hero-actions .btn { justify-content:center; }
 
-/* The drop target. Sized to the buttons above it so the pair reads as one
+/* The drop target. Sized to the button above it so the pair reads as one
    block: two ways to start, the second one being the shortest. */
 .drop {
   display:flex; align-items:center; gap:var(--s-3);
@@ -300,10 +299,6 @@ body::after {
   font-size:var(--t-lead); line-height:var(--lh-lead);
   color:var(--dim); max-width:56ch; margin:0;
 }
-.hero .lede strong { color:var(--light); font-weight:500; }
-.hero .oss {
-  margin:var(--s-4) 0 0; font-size:var(--t-small); color:var(--dim);
-}
 
 .btn {
   display:inline-flex; align-items:center; gap:var(--gap-stack);
@@ -319,29 +314,8 @@ body::after {
 .btn-primary:hover { background:#3aabf5; border-color:#3aabf5; color:#fff; }
 
 /* ---------- the demo frame ---------- */
-.gate { padding-bottom:var(--s-8); }
+.gate { padding-block:var(--s-7) var(--s-8); }
 
-/*
-  A rule and a full section's worth of air between the hero and the demo.
-  Without it the heading read as a third paragraph of the hero rather than as
-  the label on the thing below it.
-*/
-.gate-head {
-  text-align:center;
-  border-top:1px solid var(--edge);
-  padding-top:var(--s-7);
-  margin-top:var(--s-7);
-  margin-bottom:var(--s-5);
-}
-.gate-head h2 {
-  margin:0 auto var(--s-2); max-width:none;
-  font-size:var(--t-title); line-height:var(--lh-title);
-  letter-spacing:var(--track-title);
-}
-.gate-head p { margin:0 auto; max-width:48ch; color:var(--dim); font-size:var(--t-label); }
-@media (max-width:639px){
-  .gate-head { padding-top:var(--s-6); margin-top:var(--s-6); }
-}
 .gate-shell {
   border:1px solid var(--edge); border-radius:5px; overflow:hidden;
   background:var(--glass);
@@ -354,8 +328,6 @@ body::after {
 }
 .dot { width:9px; height:9px; border-radius:50%; background:var(--edge); flex:none; }
 .gate-bar .label { margin-left:var(--s-1); }
-.gate-bar .live { margin-left:auto; display:inline-flex; align-items:center; gap:var(--s-1); }
-.live-dot { width:6px; height:6px; border-radius:50%; background:var(--tungsten); }
 .gate-frame { position:relative; height:min(72vh, 620px); background:var(--base); }
 .gate-frame iframe { width:100%; height:100%; border:0; display:block; }
 @media (max-width:639px){ .gate-frame{ height:480px } }
@@ -382,10 +354,6 @@ body::after {
   box-shadow:0 8px 24px -8px rgba(0,0,0,.8);
 }
 .gate-frame.live .gate-veil { display:none; }
-.gate-note {
-  margin-top:var(--s-3); font-size:var(--t-small); color:var(--dim);
-  max-width:52ch; margin-inline:auto; text-align:center;
-}
 
 /* ---------- sections ---------- */
 section { padding:var(--s-8) 0; border-top:1px solid var(--edge); }
@@ -396,9 +364,8 @@ section:last-of-type { padding-bottom:var(--s-7); }
 h2 {
   font-size:var(--t-title); line-height:var(--lh-title);
   letter-spacing:var(--track-title); font-weight:600;
-  margin:0 0 var(--s-3); max-width:20ch;
+  margin:0 0 var(--s-5); max-width:24ch;
 }
-.sub { color:var(--dim); max-width:var(--measure); margin:0 0 var(--s-6); font-size:var(--t-body); }
 p { max-width:var(--measure); }
 
 /*
@@ -436,90 +403,6 @@ ol.steps li p { color:var(--dim); font-size:var(--t-label); margin:var(--s-1) 0 
   content:''; position:absolute; left:var(--s-1); top:1.35em;
   width:6px; height:6px; border-radius:1px; background:var(--tungsten);
 }
-.privacy-note { color:var(--dim); font-size:var(--t-small); margin-top:var(--s-5); }
-
-/* ---------- questions ---------- */
-/*
-  The heading sits in its own column so the questions can take the width the
-  section above them takes. Left as one narrow column, this block left half the
-  page empty and broke the rhythm of everything above it.
-*/
-.faq-row { display:grid; gap:var(--s-5) var(--gap-column); }
-@media (min-width:1024px){
-  .faq-row { grid-template-columns:repeat(12, minmax(0,1fr)); }
-  .faq-head { grid-column:1 / span 4; }
-  .faq { grid-column:5 / span 8; }
-}
-.faq-head h2 { margin-bottom:var(--s-2); }
-.faq-head .sub { margin-bottom:0; }
-.faq { max-width:none; }
-.faq details { border-bottom:1px solid var(--edge); }
-.faq details:first-child { border-top:1px solid var(--edge); }
-.faq summary {
-  cursor:pointer; list-style:none; padding:var(--s-4) var(--s-6) var(--s-4) 0;
-  font-size:var(--t-body); font-weight:500; position:relative;
-}
-.faq summary::-webkit-details-marker { display:none }
-.faq summary::after {
-  content:'+'; position:absolute; right:var(--s-2); top:50%; transform:translateY(-50%);
-  color:var(--dim); font-family:var(--mono); font-size:var(--t-body);
-}
-.faq details[open] summary::after { content:'−' }
-.faq summary:hover { color:var(--tungsten) }
-.faq p {
-  margin:0 0 var(--s-4); color:var(--dim);
-  font-size:var(--t-label); line-height:1.6; max-width:none;
-}
-
-.cta { display:flex; gap:var(--gap-inline); flex-wrap:wrap; }
-
-/* ---------- the rest of the shelf ---------- */
-/*
-  A band above the masthead for the other things on this domain. Not fixed:
-  it slides in once and then scrolls away like any other part of the page.
-  Animating the grid row rather than sliding a fixed bar over the top means
-  the masthead is pushed down, never covered.
-*/
-.promo-bar { border-bottom:1px solid var(--edge); background:var(--glass); overflow:hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  .promo-bar { display:grid; grid-template-rows:0fr; opacity:0;
-    transition:grid-template-rows .5s ease, opacity .4s ease; }
-  .promo-bar.is-open { grid-template-rows:1fr; opacity:1; }
-  /* A grid row only collapses if its content can, so the wrapper needs this. */
-  .promo-bar > * { min-height:0; }
-}
-.promo-bar .wrap {
-  display:flex; flex-wrap:wrap; align-items:center;
-  gap:var(--s-2) var(--s-4); padding-block:var(--s-3); height:auto;
-}
-/* Each button carries the other site's own mark, in that site's own colour, so
-   the bar reads as two places rather than one link said twice. */
-.promo-say { flex:1 1 22ch; margin:0; color:var(--dim); font-size:var(--t-label); line-height:1.45; }
-.promo-acts { display:flex; flex-wrap:wrap; gap:var(--gap-stack); margin-left:auto; }
-/* A full-height button is right where a button is the point of the screen. In
-   a band above the header it is a slab, so this bar gets a shorter one. */
-.promo-acts .btn { padding:6px var(--s-3); }
-.promo-x {
-  display:grid; place-items:center; width:32px; height:32px; flex:none;
-  border:0; border-radius:var(--radius); background:transparent; color:var(--dim);
-  cursor:pointer; transition:color .18s, background .18s;
-}
-.promo-x:hover { background:var(--lit); color:var(--light); }
-.promo-tiny { display:none; }
-/*
-  A phone cannot afford the sentence or the third link: the two destinations
-  and a way out are the whole point of the bar, and everything else pushed it
-  into a three-row slab that shoved the page sideways. What is left is one row
-  of two chips wearing the short name, which is all a 390px screen can read
-  anyway. min-width:0 is what actually stops the overflow, because a flex item will
-  not shrink past its content without it, however small the basis.
-*/
-@media (max-width:639px){
-  .promo-say, .promo-acts .btn-more, .promo-full { display:none; }
-  .promo-tiny { display:inline; }
-  .promo-acts { flex:1 1 auto; min-width:0; flex-wrap:nowrap; margin-left:0; }
-  .promo-acts .btn { flex:1 1 0; min-width:0; justify-content:center; }
-}
 
 /* ---------- footer ---------- */
 footer { border-top:1px solid var(--edge); padding:var(--s-6) 0 var(--s-8); color:var(--dim); font-size:var(--t-small); }
@@ -533,111 +416,15 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
 .footer-social svg { width:18px; height:18px; display:block; }
 .footer-meta { font-family:var(--mono); font-variant-numeric:tabular-nums; }
 </style>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "How do I open my X (Twitter) archive?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Ask X for your data in Settings, then Your account, then Download an archive of your data. It arrives as a ZIP within a day or two. Drop that ZIP on this page, or pick the unzipped folder, and it opens straight away. There is nothing to install and no account to make."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Is my archive uploaded anywhere?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "No. almanak is a static page with no backend, so there is nowhere to send it. Your browser reads the export from your own disk and everything happens in the tab. The source is public if you would rather check than take our word for it."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can it read my direct messages?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "It never opens them. A single allowlist decides every file the app is allowed to touch, direct-message files are refused outright, and a test suite keeps that true as the code changes."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Which browsers work?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Chrome and Edge can open a folder directly, which is the smoothest route for a large archive. Firefox and Safari have not shipped the File System Access API yet, so they fall back to dropping the ZIP, which works everywhere."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How large an archive can it handle?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "It parses 200,000 tweets in about two and a half seconds and answers searches in well under a tenth of a second at that size. Media is read one file at a time rather than loaded up front, so a media folder of tens of gigabytes is fine."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Does it work with Turkish?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes, and deliberately so. Search folds the dotted and dotless i together and peels stacked suffixes, so searching model finds modelleri and searching isik finds IŞIK. General Unicode case folding gets Turkish I and İ wrong in opposite directions, which quietly breaks search in most tools."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What does it cost?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Nothing. It is free and MIT licensed, and you can run your own copy from the source."
-      }
-    }
-  ]
-}
-</script>
-
 </head>
 <body>
 
 <a class="skip-link" href="#main"><span lang="en">Skip to content</span><span lang="tr">İçeriğe atla</span></a>
 
-<!--
-  Hidden until the script has checked whether it was closed before, so a
-  reader who dismissed it does not watch it flash past on every visit.
--->
-<aside class="promo-bar" id="promo" hidden>
-  <div class="wrap">
-    <p class="promo-say"><span lang="en">Two more here, both free and open source.</span><span lang="tr">Bu adreste iki proje daha var, ikisi de ücretsiz ve açık kaynak.</span></p>
-    <span class="promo-acts">
-      <a class="btn" href="https://instagram.cobanov.dev/?ref=almanak" data-oa-event="visit-instagram">
-        <svg class="mark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#e56192" stroke-width="1.7" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="5"/>
-          <circle cx="12" cy="12" r="4"/>
-          <circle cx="17.4" cy="6.6" r="1.1" fill="#e56192" stroke="none"/>
-        </svg><span class="promo-full" lang="en">Who doesn't follow you back</span><span class="promo-full" lang="tr">Seni geri takip etmeyenler</span><span class="promo-tiny">Instagram</span></a>
-      <a class="btn" href="https://tv.cobanov.dev/?ref=almanak" data-oa-event="visit-tv">
-        <svg class="mark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#3ddc84" stroke-width="1.7" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="12.5" rx="2.5"/>
-          <path d="M9.5 21h5" stroke-linecap="round"/>
-        </svg><span class="promo-full" lang="en">Clean up your Android TV</span><span class="promo-full" lang="tr">Android TV'ni topla</span><span class="promo-tiny">Android TV</span></a>
-      <a class="btn btn-more" href="https://cobanov.dev/?ref=almanak" data-oa-event="visit-cobanov"><span lang="en">All projects</span><span lang="tr">Tüm projeler</span></a>
-    </span>
-    <button class="promo-x" type="button" id="promoClose" aria-label="Close">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-        <path d="M6 6l12 12M18 6L6 18"/>
-      </svg>
-    </button>
-  </div>
-</aside>
-
 <header class="masthead">
   <div class="wrap">
     <a class="brand" href="./">almanak</a>
     <nav>
-      <a class="opt" href="#faq"><span lang="en">Questions</span><span lang="tr">Sorular</span></a>
-      <a class="opt" href="#privacy"><span lang="en">Privacy</span><span lang="tr">Gizlilik</span></a>
       <a class="opt" href="https://github.com/cobanov/almanak" aria-label="GitHub"><svg class="mark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span class="label">GitHub</span></a>
       <a href="./app/"><span lang="en">Open the app</span><span lang="tr">Uygulamayı aç</span></a>
       <button class="lang-toggle" type="button" id="langToggle" aria-label="Language / Dil">TR</button>
@@ -651,23 +438,11 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
       <div class="hero-text">
         <h1><span lang="en">Your X archive, finally easy to explore.</span><span lang="tr">X arşivin, sonunda rahatça gezilebilir.</span></h1>
         <p class="lede">
-          <span lang="en">X hands it over as a folder of files nobody can read. almanak turns that
-          into a timeline you drag through, a gallery of every photo, and search
-          that answers as you type. <strong>It runs in your browser and uploads
-          nothing.</strong></span>
-          <span lang="tr">X arşivini kimsenin okuyamadığı bir dosya yığını olarak veriyor.
-          almanak bunu sürükleyerek gezdiğin bir zaman çizelgesine, bütün
-          fotoğraflarının toplandığı bir galeriye ve yazdıkça cevap veren bir
-          aramaya çeviriyor. <strong>Tarayıcında çalışır, hiçbir şeyi hiçbir
-          yere yüklemez.</strong></span>
+          <span lang="en">A timeline, a gallery and instant search. It runs in your browser and uploads nothing.</span><span lang="tr">Zaman çizelgesi, galeri ve anında arama. Tarayıcında çalışır, hiçbir şey yüklemez.</span>
         </p>
-        <p class="oss"><span lang="en"><a href="https://github.com/cobanov/almanak">Free and open source</a>, MIT licensed. Read the code that handles your data.</span><span lang="tr"><a href="https://github.com/cobanov/almanak">Ücretsiz ve açık kaynak</a>, MIT lisanslı. Verini işleyen kodu kendin okuyabilirsin.</span></p>
       </div>
       <div class="hero-actions">
-        <div class="actions-row">
         <a class="btn btn-primary" href="./app/"><svg class="mark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75v7.5"/><path d="m5 6.5 3 3 3-3"/><path d="M2.25 10.5v2.25c0 .55.45 1 1 1h9.5c.55 0 1-.45 1-1V10.5"/></svg><span lang="en">Open your archive</span><span lang="tr">Arşivini aç</span></a>
-        <a class="btn" href="https://github.com/cobanov/almanak"><svg class="mark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
-        </div>
 
         <!-- Drop straight here: the file is parked in IndexedDB and the app
              picks it up on the other side of the navigation. -->
@@ -690,20 +465,10 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
   </div>
 
   <div class="wrap gate">
-    <div class="gate-head">
-      <h2><span lang="en">Try the demo right here</span><span lang="tr">Demoyu burada dene</span></h2>
-      <p>
-        <span class="veil-wide" lang="en">An invented archive, in the real app. Click it, then drag the track.</span>
-        <span class="veil-wide" lang="tr">Uydurma bir arşiv, gerçek uygulamanın içinde. Tıkla, sonra şeridi sürükle.</span>
-        <span class="veil-narrow" lang="en">An invented archive, in the real app. Tap to open it.</span>
-        <span class="veil-narrow" lang="tr">Uydurma bir arşiv, gerçek uygulamanın içinde. Açmak için dokun.</span>
-      </p>
-    </div>
     <div class="gate-shell">
       <div class="gate-bar">
         <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="label">almanak demo</span>
-        <span class="live"><span class="live-dot"></span> <span lang="en">running here, in this page</span><span lang="tr">bu sayfanın içinde çalışıyor</span></span>
+        <span class="label"><span lang="en">Demo archive, invented posts</span><span lang="tr">Demo arşivi, uydurma gönderiler</span></span>
       </div>
       <div class="gate-frame">
         <!-- The real application, not a recording. Same origin, so the demo
@@ -714,104 +479,37 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
           loading="lazy"
           referrerpolicy="no-referrer"></iframe>
         <button class="gate-veil" type="button" aria-label="Start the demo">
-          <span class="veil-wide" lang="en">Click to try it</span>
-          <span class="veil-wide" lang="tr">Denemek için tıkla</span>
+          <span class="veil-wide" lang="en">Try the demo</span>
+          <span class="veil-wide" lang="tr">Demoyu dene</span>
           <span class="veil-narrow" lang="en">Open the demo</span>
           <span class="veil-narrow" lang="tr">Demoyu aç</span>
         </button>
       </div>
     </div>
-    <p class="gate-note">
-      <span lang="en">Open Gallery and Analysis too. None of the posts are real, and nothing you
-      do here is saved.</span>
-      <span lang="tr">Galeri ve Analiz sekmelerine de bak. Buradaki gönderilerin hiçbiri gerçek
-      değil, yaptıkların da kaydedilmiyor.</span>
-    </p>
   </div>
 
   <section id="start">
     <div class="wrap pair">
       <div>
-        <h2><span lang="en">You need your archive first.</span><span lang="tr">Önce arşivin gerek.</span></h2>
+        <h2><span lang="en">Get your archive</span><span lang="tr">Arşivini al</span></h2>
         <ol class="steps">
           <li>
-            <strong><span lang="en">Ask X for it.</span><span lang="tr">X'ten iste.</span></strong>
-            <p><span lang="en">Settings, then Your account, then Download an archive of your data.
-               It takes a day or two to arrive, so start now.</span>
-               <span lang="tr">Ayarlar, sonra Hesabın, sonra Verilerinin arşivini indir.
-               Gelmesi bir iki gün sürüyor, o yüzden şimdiden başlat.</span></p>
+            <strong><span lang="en">Ask X for it</span><span lang="tr">X'ten iste</span></strong>
+            <p><span lang="en">Settings, Your account, Download an archive of your data. It takes a day or two.</span><span lang="tr">Ayarlar, Hesabın, Verilerinin arşivini indir. Bir iki gün sürer.</span></p>
           </li>
           <li>
-            <strong><span lang="en">Drop the ZIP in.</span><span lang="tr">ZIP'i buraya bırak.</span></strong>
-            <p><span lang="en">Or pick the unzipped folder. The page reads it from your disk and
-               remembers the folder, so you only pick it once.</span>
-               <span lang="tr">Ya da açılmış klasörü seç. Sayfa dosyaları diskinden okur ve
-               klasörü hatırlar, yani bir kere seçmen yeter.</span></p>
+            <strong><span lang="en">Drop the ZIP above</span><span lang="tr">ZIP'i yukarı bırak</span></strong>
           </li>
         </ol>
       </div>
 
       <div id="privacy">
-        <h2><span lang="en">Your data stays yours.</span><span lang="tr">Verin sende kalır.</span></h2>
-        <p class="sub">
-          <span lang="en">almanak is a static page. It reads your export from your disk, inside
-          your browser, and sends nothing anywhere. No account, no server.</span>
-          <span lang="tr">almanak statik bir sayfa. Arşivini diskinden, tarayıcının içinde okur
-          ve hiçbir yere hiçbir şey göndermez. Hesap yok, sunucu yok.</span>
-        </p>
+        <h2><span lang="en">It stays on your device</span><span lang="tr">Cihazında kalır</span></h2>
         <ul class="privacy-list">
-          <li><span lang="en">No uploads. The app has no backend, so there is nowhere to send your archive.</span><span lang="tr">Yükleme yok. Uygulamanın arka ucu yok, yani arşivinin gidebileceği bir yer de yok.</span></li>
-          <li><span lang="en">The app makes no requests at all. This landing page counts visits with a self-hosted counter; the app itself loads nothing and talks to nobody.</span><span lang="tr">Uygulama hiçbir istek yapmaz. Bu tanıtım sayfası ziyaretleri kendi sunucumda duran bir sayaçla sayıyor; uygulamanın kendisi hiçbir şey yüklemez, kimseyle konuşmaz.</span></li>
-          <li><span lang="en">Direct messages are never opened. The code refuses those files outright, and a test keeps it that way.</span><span lang="tr">Direkt mesajlar hiç açılmaz. Kod o dosyaları doğrudan reddediyor, bir test de bunun böyle kalmasını sağlıyor.</span></li>
-          <li><span lang="en">The build fails if any code outside the demo loader can make a network request.</span><span lang="tr">Demo yükleyicisi dışında ağ isteği yapabilen bir kod varsa derleme hata verir.</span></li>
-          <li><span lang="en">"Delete everything" in Settings clears all locally stored data and reports what it cleared.</span><span lang="tr">Ayarlar'daki "Her şeyi sil", yerelde tutulan bütün veriyi temizler ve neyi temizlediğini söyler.</span></li>
+          <li><span lang="en">The app sends nothing. This page only counts visits.</span><span lang="tr">Uygulama hiçbir şey göndermez. Bu sayfa yalnızca ziyaretleri sayar.</span></li>
+          <li><span lang="en">Direct messages are never opened.</span><span lang="tr">Direkt mesajlar hiç açılmaz.</span></li>
+          <li><span lang="en"><a href="https://github.com/cobanov/almanak">Open source</a>, MIT licensed.</span><span lang="tr"><a href="https://github.com/cobanov/almanak">Açık kaynak</a>, MIT lisanslı.</span></li>
         </ul>
-        <p class="privacy-note">
-          <span lang="en">You do not have to take this on trust. The
-          <a href="https://github.com/cobanov/almanak">source is public</a> and MIT licensed.</span>
-          <span lang="tr">Buna güvenmek zorunda değilsin.
-          <a href="https://github.com/cobanov/almanak">Kaynak kodu açık</a> ve MIT lisanslı.</span>
-        </p>
-      </div>
-    </div>
-  </section>
-
-
-  <section id="faq">
-    <div class="wrap faq-row">
-      <div class="faq-head">
-        <h2><span lang="en">Questions</span><span lang="tr">Sorular</span></h2>
-        <p class="sub"><span lang="en">What people ask before handing over an archive.</span><span lang="tr">Arşivini bir araca emanet etmeden önce sorulanlar.</span></p>
-      </div>
-      <div class="faq">
-        <details>
-          <summary><span lang="en">How do I open my X (Twitter) archive?</span><span lang="tr">X (Twitter) arşivimi nasıl açarım?</span></summary>
-          <p><span lang="en">Ask X for your data in Settings, then Your account, then Download an archive of your data. It arrives as a ZIP within a day or two. Drop that ZIP on this page, or pick the unzipped folder, and it opens straight away. There is nothing to install and no account to make.</span><span lang="tr">Ayarlar, sonra Hesabın, sonra Verilerinin arşivini indir yolundan X'ten verini iste. Bir iki gün içinde ZIP olarak geliyor. O ZIP'i bu sayfaya bırak ya da açılmış klasörü seç, hemen açılıyor. Kurulacak bir şey, açılacak bir hesap yok.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">Is my archive uploaded anywhere?</span><span lang="tr">Arşivim bir yere yükleniyor mu?</span></summary>
-          <p><span lang="en">No. almanak is a static page with no backend, so there is nowhere to send it. Your browser reads the export from your own disk and everything happens in the tab. The source is public if you would rather check than take our word for it.</span><span lang="tr">Hayır. almanak arka ucu olmayan statik bir sayfa, gönderecek bir yer yok. Tarayıcın arşivi kendi diskinden okuyor, her şey sekmenin içinde oluyor. Söze güvenmek yerine bakmak istersen kaynak kodu açık.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">Can it read my direct messages?</span><span lang="tr">Direkt mesajlarımı okuyabilir mi?</span></summary>
-          <p><span lang="en">It never opens them. A single allowlist decides every file the app is allowed to touch, direct-message files are refused outright, and a test suite keeps that true as the code changes.</span><span lang="tr">Hiç açmıyor. Uygulamanın dokunabileceği her dosyayı tek bir izin listesi belirliyor, direkt mesaj dosyaları doğrudan reddediliyor, bir test takımı da kod değiştikçe bunun böyle kalmasını sağlıyor.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">Which browsers work?</span><span lang="tr">Hangi tarayıcılarda çalışıyor?</span></summary>
-          <p><span lang="en">Chrome and Edge can open a folder directly, which is the smoothest route for a large archive. Firefox and Safari have not shipped the File System Access API yet, so they fall back to dropping the ZIP, which works everywhere.</span><span lang="tr">Chrome ve Edge klasörü doğrudan açabiliyor, büyük bir arşiv için en rahat yol bu. Firefox ve Safari File System Access API'sini henüz getirmedi, onlarda her yerde çalışan ZIP bırakma yoluna düşülüyor.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">How large an archive can it handle?</span><span lang="tr">Ne kadar büyük bir arşivi kaldırıyor?</span></summary>
-          <p><span lang="en">It parses 200,000 tweets in about two and a half seconds and answers searches in well under a tenth of a second at that size. Media is read one file at a time rather than loaded up front, so a media folder of tens of gigabytes is fine.</span><span lang="tr">200.000 tweet'i yaklaşık iki buçuk saniyede ayrıştırıyor ve bu boyutta aramaları saniyenin onda birinin çok altında yanıtlıyor. Medya baştan yüklenmek yerine tek tek okunuyor, yani onlarca gigabaytlık bir medya klasörü sorun olmuyor.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">Does it work with Turkish?</span><span lang="tr">Türkçe ile çalışıyor mu?</span></summary>
-          <p><span lang="en">Yes, and deliberately so. Search folds the dotted and dotless i together and peels stacked suffixes, so searching model finds modelleri and searching isik finds IŞIK. General Unicode case folding gets Turkish I and İ wrong in opposite directions, which quietly breaks search in most tools.</span><span lang="tr">Evet, hem de özellikle. Arama noktalı ve noktasız i'yi aynı sayıyor ve üst üste binmiş ekleri ayıklıyor: model araması modelleri'ni, isik araması IŞIK'ı buluyor. Genel Unicode harf katlaması Türkçe I ve İ'yi ters yönlerde yanlış yapıyor, bu da çoğu araçta aramayı sessizce bozuyor.</span></p>
-        </details>
-        <details>
-          <summary><span lang="en">What does it cost?</span><span lang="tr">Ücreti ne?</span></summary>
-          <p><span lang="en">Nothing. It is free and MIT licensed, and you can run your own copy from the source.</span><span lang="tr">Yok. Ücretsiz ve MIT lisanslı, istersen kaynaktan kendi kopyanı çalıştırabilirsin.</span></p>
-        </details>
       </div>
     </div>
   </section>
@@ -821,9 +519,7 @@ footer .sp { margin-left:auto; display:inline-flex; align-items:center; gap:var(
 <footer>
   <div class="wrap">
     <a href="https://cobanov.dev">cobanov.dev</a>
-    <a href="#privacy"><span lang="en">Privacy</span><span lang="tr">Gizlilik</span></a>
     <a href="https://github.com/cobanov/almanak"><span lang="en">Source</span><span lang="tr">Kaynak kodu</span></a>
-    <a href="https://github.com/cobanov/almanak/blob/main/docs/ARCHIVE-FORMAT.md"><span lang="en">Archive format notes</span><span lang="tr">Arşiv biçimi notları</span></a>
     <span class="sp">
       <span class="footer-social">
         <a href="https://x.com/mertcobanov" aria-label="X">

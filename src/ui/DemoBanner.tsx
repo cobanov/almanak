@@ -24,8 +24,7 @@ export function DemoBanner({ isDemo }: { isDemo: boolean }) {
     <div className="flex items-center gap-3 px-4 py-1.5 text-xs bg-[var(--surface-lit)]
                     border-b border-[var(--edge)] shrink-0">
       <span className="text-[var(--text-dim)] leading-relaxed">
-        This is a made-up archive, invented so every panel has something real to
-        show. Nobody wrote these posts. Drop your own export to read yours.
+        Demo archive. These posts are invented.
       </span>
       <button
         onClick={() => {

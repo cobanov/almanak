@@ -207,9 +207,6 @@ export function Timeline() {
               restore {hiddenCount} hidden {hiddenCount === 1 ? 'label' : 'labels'}
             </button>
           )}
-          <span className="ml-auto opacity-70 hidden sm:inline">
-            ⌘-scroll to zoom · arrows to step · ? for shortcuts
-          </span>
         </div>
         <Scrubber
           buckets={buckets}
