@@ -2,8 +2,8 @@
  * Assemble the landing page into dist/.
  *
  * The app builds to dist/app/, so the root is free for the page that
- * introduces it. Same origin, one deploy, and the demo in the hero is the
- * real application in an iframe rather than a recording of it.
+ * introduces it. Same origin, one deploy. The animation on that page is built
+ * separately, by vite.landing.config.ts, into dist/stage/.
  *
  * Fonts are copied out of node_modules under stable names, because the page is
  * plain HTML with no bundler to fingerprint them for it.
@@ -77,5 +77,5 @@ for (const f of ['_headers', '_redirects', 'robots.txt', 'sitemap.xml']) {
 }
 
 console.log(`landing: index.html + ${copied} fonts -> dist/`)
-console.log(`  app at /app/, demo embedded from /app/?demo=1&embed=1`)
+console.log(`  app at /app/, demo at /app/?demo=1`)
 void readdirSync

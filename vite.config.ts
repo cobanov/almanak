@@ -19,9 +19,8 @@ const extraHosts = (process.env.ALMANAK_ALLOWED_HOSTS ?? '')
 
 export default defineConfig({
   /*
-    The app lives under /app/ so the landing page can own the root and embed it
-    in an iframe from the same origin — one deploy, no CORS, and the demo in the
-    hero is the real thing rather than a video of it.
+    The app lives under /app/ so the landing page can own the root and hand it
+    a dropped archive from the same origin, in one deploy.
 
     Paths are relative rather than rooted at /app/, so the same build works
     whether it is served from a domain root or from a subdirectory. GitHub
