@@ -5,7 +5,7 @@
  * actually relevant — not as a badge, and not repeated on every screen.
  */
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useApp } from '../app/state.tsx'
 import { useNavigate } from '../app/router.ts'
 import { Button } from '../ui/primitives.tsx'
@@ -24,6 +24,7 @@ export function Import() {
   const navigate = useNavigate()
   const [dragging, setDragging] = useState(false)
   const [recent, setRecent] = useState<StoredArchive[]>([])
+  const zipInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => { void listArchives().then(setRecent) }, [])
   useEffect(() => { if (archive) navigate('timeline') }, [archive, navigate])
@@ -97,13 +98,10 @@ export function Import() {
             {supportsDirectoryPicker && (
               <Button variant="primary" onClick={pickFolder}>Choose folder</Button>
             )}
-            <label>
-              <Button variant="quiet" onClick={(e) => (e.currentTarget.previousElementSibling as HTMLInputElement)?.click()}>
-                Choose ZIP
-              </Button>
-            </label>
+            <Button variant="quiet" onClick={() => zipInput.current?.click()}>Choose ZIP</Button>
             <input
-              type="file" accept=".zip" className="sr-only"
+              ref={zipInput} type="file" accept=".zip" className="sr-only"
+              tabIndex={-1} aria-hidden="true"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void openZip(f) }}
             />
             <Button onClick={() => void openDemo()}>See the demo</Button>
